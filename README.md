@@ -22,8 +22,12 @@ Aplikasi web sederhana untuk mengelola jadwal dan antrean asistensi mata kuliah 
 │   └── init.sql
 ├── docs
 │   ├── P13_PTIK-B_Kelompok 3_SiAsis.pdf
-│   └── bukti
-│       └── .gitkeep
+│   ├── bukti
+│   │   └── .gitkeep
+│   └── pengujian
+│       ├── uji_deployment
+│       ├── uji_fungsi
+│       └── uji_presistensi-data
 ├── nginx
 │   └── default.conf
 ├── php
@@ -65,16 +69,27 @@ Aplikasi web sederhana untuk mengelola jadwal dan antrean asistensi mata kuliah 
   ```
 - Masuk ke konsol MySQL sebagai pengguna aplikasi:
   ```bash
-  docker compose exec db mysql -u app_user -p asistensi
+  docker compose exec db mysql -u app_user -p siasis
   ```
 - Menghentikan dan menghapus container tanpa menghapus data:
   ```bash
   docker compose down
   ```
 
+## Penamaan
+
+Nama project Compose dan database diubah dari `asistensi` (rancangan P13) menjadi `siasis`, sehingga nama yang muncul saat pengujian adalah:
+
+| Objek | Rancangan P13 | Dipakai sekarang |
+| --- | --- | --- |
+| Project Compose | `asistensi` | `siasis` (`name:` di `compose.yaml`) |
+| Database (`DB_NAME`) | `asistensi` | `siasis` |
+| Jaringan | `asistensi_default` | `siasis_default` |
+| Volume data MySQL | `asistensi_db_data` | `siasis_db_data` |
+
 ## Peringatan Penting
 
-- Menjalankan `docker compose down -v` akan **menghapus volume `db_data`**, sehingga seluruh data di dalam database akan hilang.
+- Menjalankan `docker compose down -v` akan **menghapus volume `db_data`** (`siasis_db_data`), sehingga seluruh data di dalam database akan hilang.
 - Skrip inisialisasi `db/init.sql` hanya dijalankan secara otomatis oleh MySQL ketika volume `db_data` masih kosong (saat pertama kali dijalankan).
 
 ## Anggota Kelompok
