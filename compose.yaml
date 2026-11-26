@@ -1,3 +1,5 @@
+name: asistensi
+
 services:
   nginx:
     image: nginx:alpine
