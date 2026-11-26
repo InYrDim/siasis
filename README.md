@@ -98,7 +98,7 @@ Nama project Compose dan database diubah dari `asistensi` (rancangan P13) menjad
 | --- | --- |
 | Muh. Dimas Januardi Nur | 230209501007 |
 | Andi Imam Ardiansyah | 240209501047 |
-| Elsa Wulandari Tambunan | 240209500080 |
+| Elsa Wulandari Tambunan | 240209500079 |
 | Adelia Rahmadani Tahir | 240209500075 |
 
 **Kelas:** PTIK B 2024 Pilihan  
