@@ -68,11 +68,26 @@ services:
       - asistensi_net
     restart: unless-stopped
 
+  portainer:
+    image: portainer/portainer-ce:lts
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    networks:
+      - admin_net
+    restart: unless-stopped
+
 volumes:
   db_data:
   minio_data:
+  portainer_data:
 
 networks:
   asistensi_net:
     name: asistensi_net
+    driver: bridge
+  admin_net:
+    name: admin_net
     driver: bridge
