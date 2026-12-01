@@ -37,7 +37,10 @@ Service `nginx`, `php`, `db`, dan `minio` berada di jaringan `asistensi_net`. Se
 ├── nginx
 │   └── default.conf
 ├── php
-│   └── Dockerfile
+│   ├── Dockerfile
+│   ├── composer.json
+│   ├── composer.lock
+│   └── uploads.ini
 └── src
     ├── asisten
     │   └── index.php
@@ -70,6 +73,27 @@ Service `nginx`, `php`, `db`, dan `minio` berada di jaringan `asistensi_net`. Se
    ```bash
    docker compose logs portainer
    ```
+
+## Akses MinIO dari PHP
+
+Image `php` memasang AWS SDK for PHP v3 lewat Composer di `/var/www/vendor` (bukan di `src/`, karena `/var/www/html` ditimpa bind mount). Muat dengan `require '/var/www/vendor/autoload.php';`, lalu buat klien S3 dari environment:
+
+```php
+$s3 = new Aws\S3\S3Client([
+    'version' => 'latest',
+    'region' => 'us-east-1',
+    'endpoint' => getenv('S3_ENDPOINT'),
+    'use_path_style_endpoint' => true,
+    'credentials' => ['key' => getenv('S3_KEY'), 'secret' => getenv('S3_SECRET')],
+]);
+```
+
+Batas unggah PHP (`upload_max_filesize`, `post_max_size`) diatur 3M di `php/uploads.ini`, sama dengan `client_max_body_size` Nginx. Setelah mengubah `php/composer.json`, perbarui lock file dan bangun ulang image:
+
+```bash
+docker run --rm -v "$PWD/php:/app" -w /app composer:2 update --no-install
+docker compose up -d --build php
+```
 
 ## Perintah Berguna
 

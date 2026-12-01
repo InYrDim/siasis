@@ -1,0 +1,14 @@
+{
+    "name": "kelompok3/siasis",
+    "description": "Dependensi PHP SiAsis",
+    "type": "project",
+    "require": {
+        "php": ">=8.4",
+        "aws/aws-sdk-php": "^3.0"
+    },
+    "config": {
+        "vendor-dir": "vendor",
+        "optimize-autoloader": true,
+        "sort-packages": true
+    }
+}
