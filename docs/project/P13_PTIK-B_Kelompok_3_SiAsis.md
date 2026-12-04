@@ -181,7 +181,7 @@ Selain transaksi utama di atas, aplikasi memiliki alur berikut. Langkah teknisny
 4. **Membuka lampiran (asisten).** Asisten menekan tautan lampiran sehingga browser memanggil `lampiran.php?id=<id_permintaan>`. PHP membaca nama objek dari database, mengambil berkas dari MinIO (GetObject), lalu meneruskannya ke browser. Dengan cara ini MinIO tidak perlu dibuka ke luar host. Komponen: nginx, php, db, minio.
 5. **Alur gagal saat mendaftar (mahasiswa).** Bila input tidak valid atau lampiran bukan PNG/JPG/PDF atau lebih dari 2 MB, mahasiswa kembali ke form dengan pesan kesalahan. Bila kuota penuh, pendaftaran ditolak dengan pesan kuota penuh. Bila penyimpanan ke database gagal setelah lampiran terunggah, objek tersebut dihapus dari MinIO. Komponen: nginx, php, db, minio.
 
-Setiap alur di atas diuji pada lembar uji fungsi bagian 5.3: alur 1 pada TF-02, alur 2 pada TF-01, alur 3 pada TF-07, alur 4 pada TF-11, dan alur 5 pada TF-04, TF-05, TF-06, serta TF-10.
+Setiap alur di atas diuji pada lembar uji fungsi bagian 5.3: alur 1 pada TF-02, alur 2 pada TF-01, alur 3 pada TF-07, alur 4 pada TF-11, dan alur 5 pada TF-04, TF-05, TF-06, TF-10, TF-12, serta TF-13.
 
 # 3. Pembagian Tugas
 
@@ -258,7 +258,7 @@ Pengujian memakai metode *black-box*: fitur diuji dari sisi pengguna melalui bro
 
 Tiga instrumen dipakai: (1) lembar uji fungsi, (2) lembar uji persistensi data, dan (3) daftar periksa deployment. Kolom *Hasil aktual* dan *Status* diisi saat pengujian. Setiap baris wajib memiliki bukti berupa tangkapan layar yang disimpan dengan nama sesuai ID uji, misalnya `docs/bukti/TF-03.png`. Di bagian atas setiap lembar dicatat tanggal uji, nama penguji dan pemeriksa, alamat host, serta hash commit Git yang diuji.
 
-**Kriteria keberhasilan:** proyek dinyatakan siap demo bila semua butir TF-01 sampai TF-11 berstatus Lulus, semua langkah TP berstatus Lulus, dan semua butir daftar periksa D bernilai Ya. Butir yang gagal dicatat penyebabnya, diperbaiki, lalu diuji ulang dengan ID yang sama.
+**Kriteria keberhasilan:** proyek dinyatakan siap demo bila semua butir TF-01 sampai TF-13 berstatus Lulus, semua langkah TP berstatus Lulus, dan semua butir daftar periksa D bernilai Ya. Butir yang gagal dicatat penyebabnya, diperbaiki, lalu diuji ulang dengan ID yang sama.
 
 ## 5.3 Instrumen 1: Lembar Uji Fungsi
 
@@ -275,8 +275,10 @@ Lembar ini memeriksa fitur inti beserta validasi input.
 | TF-07 | Asisten mengubah status TF-03 menjadi dibahas, lalu selesai | Status berubah di halaman antrean dan di kolom status database | ......... | Lulus / Gagal |
 | TF-08 | Isi pertanyaan dengan teks `<script>alert(1)</script>` | Teks tampil apa adanya, tidak dieksekusi (output di-escape); data tersimpan dengan prepared statement | ......... | Lulus / Gagal |
 | TF-09 | Daftar dengan lampiran error.png (300 KB) | Tersimpan; kolom lampiran_key terisi; objek ada di bucket asistensi | ......... | Lulus / Gagal |
-| TF-10 | Daftar dengan lampiran tugas.exe, lalu dengan foto 5 MB | Keduanya ditolak dengan pesan tipe tidak didukung / ukuran melebihi 2 MB; tidak ada objek baru | ......... | Lulus / Gagal |
+| TF-10 | Daftar dengan lampiran tugas.exe, lalu dengan foto 2,5 MB | Keduanya ditolak aplikasi dengan pesan tipe tidak didukung / ukuran melebihi 2 MB; tidak ada objek baru | ......... | Lulus / Gagal |
 | TF-11 | Asisten membuka lampiran dari halaman antrean | Berkas tampil atau terunduh utuh lewat lampiran.php; permintaan tanpa lampiran tidak menampilkan tautan | ......... | Lulus / Gagal |
+| TF-12 | Daftar dengan foto 4 MB (melebihi batas Nginx 3 MB) | Ditolak Nginx dengan 413 Request Entity Too Large sebelum sampai ke PHP; tidak ada baris atau objek baru | ......... | Lulus / Gagal |
+| TF-13 | Jalankan docker compose stop minio, daftar dengan lampiran, lalu docker compose start minio | Aplikasi menampilkan pesan gagal mengunggah lampiran; tidak ada baris permintaan baru; setelah minio dinyalakan, pendaftaran dengan lampiran berhasil lagi | ......... | Lulus / Gagal |
 
 ## 5.4 Instrumen 2: Lembar Uji Persistensi Data
 
@@ -285,10 +287,10 @@ Lembar ini membuktikan data tetap ada setelah container dibuat ulang dengan volu
 | ID | Langkah dan perintah | Hasil yang diharapkan | Hasil aktual | Status |
 |---|---|---|---|---|
 | TP-01 | Catat data awal: SELECT id, nama, status, lampiran_key FROM permintaan; (via docker compose exec db mysql -u app_user -p asistensi) | Baris dari TF-03, TF-06, dan TF-09 ada; jumlah baris dicatat | ......... | Lulus / Gagal |
-| TP-02 | docker compose down (tanpa -v), lalu docker volume ls | Container terhapus; volume db_data dan minio_data proyek masih tercantum | ......... | Lulus / Gagal |
+| TP-02 | docker compose down (tanpa -v), lalu docker volume ls | Container terhapus; volume db_data, minio_data, dan portainer_data proyek masih tercantum | ......... | Lulus / Gagal |
 | TP-03 | docker compose up -d --force-recreate, lalu docker compose ps | Container baru dibuat; nginx, php, db, minio, dan portainer Up (db healthy); login Portainer dengan akun yang sama masih berhasil | ......... | Lulus / Gagal |
 | TP-04 | Ulangi SELECT pada TP-01, buka halaman antrean, lalu buka lampiran TF-09 | Jumlah baris, isi, dan status sama persis dengan TP-01; lampiran TF-09 tetap terbuka utuh | ......... | Lulus / Gagal |
-| TP-05 | docker compose restart db, lalu ulangi TF-01 | Aplikasi tersambung kembali tanpa mengubah konfigurasi | ......... | Lulus / Gagal |
+| TP-05 | docker compose restart db minio, lalu ulangi TF-01 dan buka lampiran TF-09 | Aplikasi tersambung kembali ke database dan object storage tanpa mengubah konfigurasi; lampiran tetap terbuka | ......... | Lulus / Gagal |
 
 Hasil TP-01 dan TP-04 disandingkan dalam satu gambar (sebelum dan sesudah) sebagai bukti utama persistensi. Perintah `docker compose down -v` tidak dipakai pada pengujian ini karena akan menghapus volume.
 
@@ -301,8 +303,8 @@ Daftar ini memeriksa konfigurasi port, jaringan, volume, object storage, dan kea
 | D-01 | File compose valid | docker compose config -q tanpa output error | ......... |
 | D-02 | Port nginx terpublikasi sesuai rencana | docker compose ps menampilkan 0.0.0.0:8080->80/tcp | ......... |
 | D-03 | Port database tidak terbuka ke host | docker compose ps pada db hanya 3306/tcp, tanpa pemetaan | ......... |
-| D-04 | Aplikasi memakai nama service | docker compose exec php env menampilkan DB_HOST=db | ......... |
-| D-05 | Volume terpasang ke direktori data | docker volume inspect untuk volume db_data proyek berhasil | ......... |
+| D-04 | Aplikasi memakai nama service | docker compose exec php env menampilkan DB_HOST=db dan S3_ENDPOINT=http://minio:9000 | ......... |
+| D-05 | Volume terpasang ke direktori data | docker volume ls menampilkan volume db_data, minio_data, dan portainer_data proyek; docker volume inspect pada ketiganya berhasil | ......... |
 | D-06 | Password tidak ada di repositori | git ls-files tidak memuat .env; hanya .env.example | ......... |
 | D-07 | Nginx meneruskan PHP ke PHP-FPM | Halaman .php tampil (bukan unduhan file / 502); docker compose exec nginx nginx -t berhasil | ......... |
 | D-08 | Port 9000 tidak terbuka ke host | docker compose ps pada php hanya 9000/tcp, tanpa pemetaan | ......... |
