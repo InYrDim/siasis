@@ -95,6 +95,18 @@ docker run --rm -v "$PWD/php:/app" -w /app composer:2 update --no-install
 docker compose up -d --build php
 ```
 
+## Test Otomatis Uji Fungsi
+
+Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-11 pada lembar uji fungsi. Test mengirim request ke stack yang sedang berjalan seperti browser, jadi jalankan `docker compose up -d` terlebih dahulu. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
+
+```bash
+cd tests
+composer install
+vendor/bin/phpunit --testdox
+```
+
+Secara bawaan test mengakses `http://localhost:8080`. Untuk menguji VM lab, atur alamatnya lewat `SIASIS_URL`, misalnya `SIASIS_URL=http://IP-VM:8080 vendor/bin/phpunit --testdox`. Setiap test membuat sesi baru dengan topik `Uji SiAsis <acak>`, sehingga data uji ikut tersimpan di database dan bucket.
+
 ## Perintah Berguna
 
 - Melihat log Nginx dan PHP-FPM:

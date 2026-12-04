@@ -6,9 +6,58 @@ require_once __DIR__ . '/../config/database.php';
 $judulHalaman = 'Halaman Asisten';
 $statusValid = ['menunggu', 'dibahas', 'selesai'];
 $pdo = db();
+$errorsSesi = [];
 
-// 1. Proses ubah status (hanya jika form dikirim dengan metode POST)
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Menyimpan nilai input lama jika terjadi error validasi
+$oldSesi = [
+    'mata_kuliah' => '',
+    'topik'       => '',
+    'tanggal'     => '',
+    'jam_mulai'   => '',
+    'kuota'       => '',
+];
+
+// 1a. Proses tambah sesi asistensi baru
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'tambah_sesi') {
+    foreach (array_keys($oldSesi) as $kolom) {
+        $oldSesi[$kolom] = trim((string) ($_POST[$kolom] ?? ''));
+    }
+
+    if ($oldSesi['mata_kuliah'] === '' || mb_strlen($oldSesi['mata_kuliah']) > 100) {
+        $errorsSesi[] = 'Mata kuliah wajib diisi (maksimal 100 karakter).';
+    }
+    if ($oldSesi['topik'] === '' || mb_strlen($oldSesi['topik']) > 150) {
+        $errorsSesi[] = 'Topik wajib diisi (maksimal 150 karakter).';
+    }
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $oldSesi['tanggal'])) {
+        $errorsSesi[] = 'Tanggal wajib diisi dengan format yang valid.';
+    }
+    if (!preg_match('/^\d{2}:\d{2}$/', $oldSesi['jam_mulai'])) {
+        $errorsSesi[] = 'Jam mulai wajib diisi dengan format yang valid.';
+    }
+    if (!ctype_digit($oldSesi['kuota']) || (int) $oldSesi['kuota'] < 1) {
+        $errorsSesi[] = 'Kuota wajib berupa angka minimal 1.';
+    }
+
+    if (!$errorsSesi) {
+        $stmt = $pdo->prepare('INSERT INTO sesi (mata_kuliah, topik, tanggal, jam_mulai, kuota)
+                               VALUES (:mata_kuliah, :topik, :tanggal, :jam_mulai, :kuota)');
+        $stmt->execute([
+            ':mata_kuliah' => $oldSesi['mata_kuliah'],
+            ':topik'       => $oldSesi['topik'],
+            ':tanggal'     => $oldSesi['tanggal'],
+            ':jam_mulai'   => $oldSesi['jam_mulai'],
+            ':kuota'       => (int) $oldSesi['kuota'],
+        ]);
+
+        // Redirect ke daftar sesi agar refresh tidak menyimpan ulang
+        header('Location: /', true, 303);
+        exit;
+    }
+}
+
+// 1b. Proses ubah status (hanya jika form dikirim dengan metode POST)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$errorsSesi && ($_POST['aksi'] ?? '') !== 'tambah_sesi') {
     $id = (int) ($_POST['id'] ?? 0);
     $sesiId = (int) ($_POST['sesi'] ?? 0);
     $status = (string) ($_POST['status'] ?? '');
@@ -49,7 +98,7 @@ if (!$ditemukan) {
 }
 
 // 4. Ambil antrean sesi terpilih, urut sesuai waktu daftar
-$stmt = $pdo->prepare('SELECT id, nama, nim, pertanyaan, status
+$stmt = $pdo->prepare('SELECT id, nama, nim, pertanyaan, lampiran_key, lampiran_nama, status
                          FROM permintaan
                         WHERE sesi_id = :sesi
                         ORDER BY id ASC');
@@ -114,6 +163,7 @@ $antrean = $stmt->fetchAll();
                         <th>Nama</th>
                         <th>NIM</th>
                         <th>Pertanyaan</th>
+                        <th>Lampiran</th>
                         <th>Status</th>
                         <th>Ubah status</th>
                     </tr>
@@ -123,6 +173,13 @@ $antrean = $stmt->fetchAll();
                             <td><?= e($p['nama']) ?></td>
                             <td><?= e($p['nim']) ?></td>
                             <td><?= e($p['pertanyaan']) ?></td>
+                            <td>
+                                <?php if ($p['lampiran_key'] !== null): ?>
+                                    <a href="/lampiran.php?id=<?= e($p['id']) ?>" target="_blank"><?= e($p['lampiran_nama']) ?></a>
+                                <?php else: ?>
+                                    -
+                                <?php endif; ?>
+                            </td>
                             <td><?= e($p['status']) ?></td>
                             <td>
                                 <form method="post" action="/asisten/index.php">
@@ -141,6 +198,58 @@ $antrean = $stmt->fetchAll();
                 </table>
             <?php endif; ?>
         <?php endif; ?>
+
+        <hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0;">
+
+        <!-- FORM TAMBAH SESI ASISTENSI -->
+        <section>
+            <h2>Tambah Sesi Asistensi Baru</h2>
+
+            <?php if ($errorsSesi): ?>
+                <div class="alert-error" role="alert" style="margin-bottom:16px;">
+                    <strong>Periksa kembali input Anda:</strong>
+                    <ul style="margin:6px 0 0 18px;">
+                        <?php foreach ($errorsSesi as $err): ?>
+                            <li><?= e($err) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+
+            <form method="POST" action="/asisten/" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
+                <input type="hidden" name="aksi" value="tambah_sesi">
+
+                <div>
+                    <label for="mata_kuliah" style="display:block;font-weight:600;margin-bottom:4px;">Mata Kuliah</label>
+                    <input type="text" id="mata_kuliah" name="mata_kuliah" maxlength="100" required value="<?= e($oldSesi['mata_kuliah']) ?>" placeholder="Contoh: Cloud Computing" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                </div>
+
+                <div>
+                    <label for="topik" style="display:block;font-weight:600;margin-bottom:4px;">Topik Asistensi</label>
+                    <input type="text" id="topik" name="topik" maxlength="150" required value="<?= e($oldSesi['topik']) ?>" placeholder="Contoh: Deployment Docker Compose" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                    <div>
+                        <label for="tanggal" style="display:block;font-weight:600;margin-bottom:4px;">Tanggal</label>
+                        <input type="date" id="tanggal" name="tanggal" required value="<?= e($oldSesi['tanggal']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                    </div>
+                    <div>
+                        <label for="jam_mulai" style="display:block;font-weight:600;margin-bottom:4px;">Jam Mulai</label>
+                        <input type="time" id="jam_mulai" name="jam_mulai" required value="<?= e($oldSesi['jam_mulai']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="kuota" style="display:block;font-weight:600;margin-bottom:4px;">Kuota Mahasiswa</label>
+                    <input type="number" id="kuota" name="kuota" min="1" required value="<?= e($oldSesi['kuota']) ?>" placeholder="Contoh: 5" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                </div>
+
+                <div>
+                    <button type="submit" style="padding:10px 16px;background:#059669;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Simpan Sesi</button>
+                </div>
+            </form>
+        </section>
     </main>
 </body>
 </html>

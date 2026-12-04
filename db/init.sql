@@ -17,6 +17,9 @@ CREATE TABLE IF NOT EXISTS permintaan (
     nama VARCHAR(100) NOT NULL,
     nim CHAR(12) NOT NULL,
     pertanyaan VARCHAR(500) NOT NULL,
+    -- Nama objek lampiran di bucket MinIO; NULL bila tanpa lampiran
+    lampiran_key VARCHAR(255) NULL,
+    lampiran_nama VARCHAR(255) NULL,
     status ENUM('menunggu', 'dibahas', 'selesai') NOT NULL DEFAULT 'menunggu',
     dibuat_pada TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (sesi_id) REFERENCES sesi(id) ON DELETE CASCADE

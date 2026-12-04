@@ -1,0 +1,19 @@
+{
+    "name": "kelompok3/siasis-tests",
+    "description": "Test black-box HTTP untuk lembar uji fungsi SiAsis",
+    "type": "project",
+    "require-dev": {
+        "phpunit/phpunit": "^12.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "SiAsis\\Tests\\": "./"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

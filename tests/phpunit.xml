@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true">
+    <testsuites>
+        <testsuite name="Fungsi">
+            <directory>Fungsi</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- Alamat stack yang diuji; timpa dengan env SIASIS_URL untuk VM lab -->
+        <env name="SIASIS_URL" value="http://localhost:8080" force="false"/>
+    </php>
+</phpunit>
