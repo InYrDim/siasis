@@ -11,28 +11,9 @@ use DOMXPath;
  */
 trait LangkahPengguna
 {
-    /**
-     * Asisten membuat sesi baru dengan topik unik, lalu mengembalikan id sesi
-     * (seperti yang dipilih mahasiswa pada dropdown form daftar antrean) dan topiknya.
-     *
-     * @return array{0: string, 1: string}
-     */
-    private function buatSesi(Browser $browser, int $kuota): array
+    private function tambahSesi(Browser $browser, array $isian): Response
     {
-        $topik = 'Uji SiAsis ' . bin2hex(random_bytes(4));
-        $browser->post('/asisten/', [
-            'aksi' => 'tambah_sesi',
-            'mata_kuliah' => 'Cloud Computing',
-            'topik' => $topik,
-            'tanggal' => '2026-11-27',
-            'jam_mulai' => '09:00',
-            'kuota' => (string) $kuota,
-        ]);
-
-        $id = $this->pilihanSesi($browser->get('/')->body, $topik);
-        $this->assertNotNull($id, "Sesi \"$topik\" tidak tersedia di form daftar antrean");
-
-        return [$id, $topik];
+        return $browser->post('/asisten/', ['aksi' => 'tambah_sesi'] + $isian);
     }
 
     private function daftarAntrean(Browser $browser, string $sesiId, array $isian): Response
@@ -46,54 +27,17 @@ trait LangkahPengguna
     }
 
     /**
-     * Mengembalikan href tautan pada baris tabel yang memuat $teks, atau null bila tidak ada tautan.
+     * Mahasiswa memilih sesi pada dropdown form daftar antrean berdasarkan topiknya.
      */
-    private function tautanDiBaris(string $html, string $teks): ?string
+    private function pilihSesi(Browser $browser, string $topik): string
     {
-        foreach ($this->xpath($html)->query('//tr') as $baris) {
-            if (str_contains($baris->textContent, $teks)) {
-                $tautan = $baris->getElementsByTagName('a')->item(0);
-
-                return $tautan?->getAttribute('href');
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Mengambil value <option> pada dropdown sesi yang labelnya memuat $label.
-     */
-    private function pilihanSesi(string $html, string $label): ?string
-    {
-        foreach ($this->xpath($html)->query('//select[@name="sesi_id"]/option') as $opsi) {
-            if (str_contains($opsi->textContent, $label)) {
+        foreach ($this->xpath($browser->get('/')->body)->query('//select[@name="sesi_id"]/option') as $opsi) {
+            if (str_contains($opsi->textContent, $topik)) {
                 return $opsi->getAttribute('value');
             }
         }
 
-        return null;
-    }
-
-    /**
-     * Mengembalikan teks setiap sel pada baris tabel yang memuat $teks.
-     *
-     * @return list<string>
-     */
-    private function barisTabel(string $html, string $teks): array
-    {
-        foreach ($this->xpath($html)->query('//tr') as $baris) {
-            if (str_contains($baris->textContent, $teks)) {
-                $sel = [];
-                foreach ($baris->getElementsByTagName('td') as $td) {
-                    $sel[] = trim($td->textContent);
-                }
-
-                return $sel;
-            }
-        }
-
-        return [];
+        $this->fail("Sesi \"$topik\" tidak tersedia di form daftar antrean");
     }
 
     /**
@@ -120,6 +64,48 @@ trait LangkahPengguna
         $halaman = $browser->get('/antrean.php?sesi=' . $sesiId);
 
         return $this->xpath($halaman->body)->query('//tbody/tr')->length;
+    }
+
+    private function jumlahBarisTabel(string $html): int
+    {
+        return $this->xpath($html)->query('//tbody/tr')->length;
+    }
+
+    /**
+     * Mengembalikan teks setiap sel pada baris tabel yang memuat $teks.
+     *
+     * @return list<string>
+     */
+    private function barisTabel(string $html, string $teks): array
+    {
+        foreach ($this->xpath($html)->query('//tr') as $baris) {
+            if (str_contains($baris->textContent, $teks)) {
+                $sel = [];
+                foreach ($baris->getElementsByTagName('td') as $td) {
+                    $sel[] = trim($td->textContent);
+                }
+
+                return $sel;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Mengembalikan href tautan pada baris tabel yang memuat $teks, atau null bila tidak ada tautan.
+     */
+    private function tautanDiBaris(string $html, string $teks): ?string
+    {
+        foreach ($this->xpath($html)->query('//tr') as $baris) {
+            if (str_contains($baris->textContent, $teks)) {
+                $tautan = $baris->getElementsByTagName('a')->item(0);
+
+                return $tautan?->getAttribute('href');
+            }
+        }
+
+        return null;
     }
 
     private function xpath(string $html): DOMXPath

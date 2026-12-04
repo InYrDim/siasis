@@ -58,7 +58,7 @@ Fungsi setiap komponen pada Gambar 1 dijelaskan pada tabel berikut.
 | Service nginx | Nginx sebagai web server: melayani file statis dan meneruskan permintaan .php ke PHP-FPM lewat FastCGI | Port container 80, publish 8080:80 |
 | Service php | PHP-FPM 8.4 (build dari Dockerfile + pdo_mysql) menjalankan script PHP: validasi form dan query database lewat PDO | Port 9000 (FastCGI), hanya di jaringan Compose |
 | Service db | MySQL 8.4 menyimpan tabel sesi dan permintaan, termasuk nama objek lampiran | Port 3306, hanya di jaringan Compose |
-| Service minio | MinIO sebagai object storage kompatibel S3; menyimpan berkas lampiran di bucket `asistensi` | Port 9000 (S3 API), hanya di jaringan Compose |
+| Service minio | MinIO sebagai object storage kompatibel S3; menyimpan berkas lampiran di bucket `siasis` | Port 9000 (S3 API), hanya di jaringan Compose |
 | Service portainer | Portainer CE: antarmuka web untuk melihat status, log, dan pemakaian sumber daya container serta me-restart container; mengakses Docker Engine lewat docker.sock | Port 9443 (HTTPS), publish 9443:9443 |
 | Jaringan Docker asistensi_net | Jaringan bridge yang didefinisikan di compose.yaml; service saling memanggil dengan nama service (dijelaskan pada bagian 2.2) | asistensi_net |
 | Named volume db_data | Menyimpan direktori data MySQL di luar siklus hidup container | db_data:/var/lib/mysql |
@@ -115,7 +115,7 @@ Keadaan jaringan diperiksa dengan `docker network ls` (jaringan `asistensi_net` 
 
 ## 2.3 Rencana Skema Data
 
-Database `asistensi` berisi dua tabel yang saling terhubung. Berkas lampiran tidak disimpan di database; kolom `lampiran_key` hanya mencatat nama objek di MinIO.
+Database `siasis` berisi dua tabel yang saling terhubung. Berkas lampiran tidak disimpan di database; kolom `lampiran_key` hanya mencatat nama objek di MinIO.
 
 | Tabel | Kolom utama |
 |---|---|
@@ -131,7 +131,7 @@ Data contoh yang dimasukkan lewat `init.sql` (fiktif, hanya untuk pengujian):
 | permintaan | sesi 1; Mahasiswa Contoh A; 230000000001; "Mengapa data hilang setelah down -v?"; menunggu |
 | permintaan | sesi 1; Mahasiswa Contoh B; 230000000002; "Bedanya bind mount dan named volume?"; selesai |
 
-Nama objek lampiran mengikuti pola `permintaan/<sesi_id>/<id_acak>.<ekstensi>` di bucket `asistensi`, misalnya `permintaan/1/6f2a9c.png`. Nama acak dipakai agar nama berkas dari pengguna tidak bentrok dan tidak dapat ditebak.
+Nama objek lampiran mengikuti pola `permintaan/<sesi_id>/<id_acak>.<ekstensi>` di bucket `siasis`, misalnya `permintaan/1/6f2a9c.png`. Nama acak dipakai agar nama berkas dari pengguna tidak bentrok dan tidak dapat ditebak.
 
 ## 2.4 Rancangan Konfigurasi Compose
 
@@ -157,7 +157,7 @@ Tabel berikut adalah rencana isi `compose.yaml`, mengadaptasi pola compose pada 
 
 Inti konfigurasi Nginx (`default.conf`): permintaan yang berakhiran `.php` diteruskan dengan `fastcgi_pass php:9000;` dan `SCRIPT_FILENAME` diisi `$document_root$fastcgi_script_name`, dengan `root /var/www/html;`. Nilai `client_max_body_size` dinaikkan menjadi `3m` karena batas bawaan Nginx 1 MB lebih kecil dari batas lampiran 2 MB; `upload_max_filesize` dan `post_max_size` pada PHP disesuaikan dengan nilai yang sama.
 
-Aplikasi PHP mengakses MinIO lewat S3 API memakai AWS SDK for PHP dengan `endpoint` `http://minio:9000` dan `use_path_style_endpoint` aktif. Saat pertama kali mengunggah, aplikasi memeriksa bucket `asistensi` dan membuatnya bila belum ada. Image MinIO resmi (`minio/minio`) tidak lagi diterbitkan sejak Oktober 2025, sehingga dipakai image `cgr.dev/chainguard/minio` yang masih dirawat; karena aplikasi memakai S3 API standar, layanan ini dapat diganti dengan object storage kompatibel S3 lain tanpa mengubah kode.
+Aplikasi PHP mengakses MinIO lewat S3 API memakai AWS SDK for PHP dengan `endpoint` `http://minio:9000` dan `use_path_style_endpoint` aktif. Saat pertama kali mengunggah, aplikasi memeriksa bucket `siasis` dan membuatnya bila belum ada. Image MinIO resmi (`minio/minio`) tidak lagi diterbitkan sejak Oktober 2025, sehingga dipakai image `cgr.dev/chainguard/minio` yang masih dirawat; karena aplikasi memakai S3 API standar, layanan ini dapat diganti dengan object storage kompatibel S3 lain tanpa mengubah kode.
 
 ## 2.5 Alur Satu Transaksi: Mahasiswa Mendaftar Antrean
 
@@ -167,7 +167,7 @@ Transaksi ini melibatkan seluruh komponen arsitektur, termasuk object storage.
 2. Browser mengirim HTTP POST ke port 8080 pada host. Docker meneruskannya ke port 80 container nginx.
 3. Nginx mengenali permintaan `.php` dan meneruskannya ke service php melalui FastCGI (`php:9000`). PHP-FPM menjalankan script dan memvalidasi input (kolom wajib terisi, NIM 12 digit angka, pertanyaan maksimal 500 karakter, lampiran hanya PNG/JPG/PDF dan maksimal 2 MB; tipe diperiksa dari isi berkas, bukan hanya ekstensi).
 4. PHP terhubung ke MySQL memakai `DB_HOST=db` lewat TCP 3306 di jaringan Compose dan memeriksa sisa kuota sesi.
-5. Bila ada lampiran, PHP mengunggahnya ke MinIO lewat S3 API (`http://minio:9000`, operasi PutObject) ke bucket `asistensi` dengan nama objek acak. MinIO menulis objek ke `/data` pada named volume `minio_data`.
+5. Bila ada lampiran, PHP mengunggahnya ke MinIO lewat S3 API (`http://minio:9000`, operasi PutObject) ke bucket `siasis` dengan nama objek acak. MinIO menulis objek ke `/data` pada named volume `minio_data`.
 6. PHP menyimpan baris baru ke tabel `permintaan` dengan status *menunggu* dan nama objek lampiran memakai prepared statement. MySQL menulis data ke `/var/lib/mysql` pada named volume `db_data`. Bila penyimpanan ke database gagal, objek yang baru diunggah dihapus agar tidak tertinggal.
 7. PHP-FPM mengembalikan respons redirect ke Nginx, lalu Nginx mengirimkannya ke browser. Browser membuka halaman antrean sesi. Halaman tersebut membaca ulang data dari database dan menampilkan nama mahasiswa beserta nomor urutnya.
 
@@ -224,12 +224,12 @@ Konfigurasi aplikasi disimpan pada file `.env` yang tidak di-commit ke repositor
 |---|---|---|
 | WEB_PORT | 8080 | Publish port service nginx |
 | DB_HOST | db | Service php (nama service db) |
-| DB_NAME | asistensi | PHP, MYSQL_DATABASE |
+| DB_NAME | siasis | PHP, MYSQL_DATABASE |
 | DB_USER | app_user | PHP, MYSQL_USER |
 | DB_PASSWORD | <isi_password_app> | PHP, MYSQL_PASSWORD |
 | DB_ROOT_PASSWORD | <isi_password_root> | MYSQL_ROOT_PASSWORD |
 | S3_ENDPOINT | http://minio:9000 | Service php (nama service minio) |
-| S3_BUCKET | asistensi | Service php |
+| S3_BUCKET | siasis | Service php |
 | MINIO_ROOT_USER | <isi_user_minio> | Service minio; dipakai php sebagai S3_KEY |
 | MINIO_ROOT_PASSWORD | <isi_password_minio> | Service minio; dipakai php sebagai S3_SECRET |
 
@@ -262,23 +262,29 @@ Tiga instrumen dipakai: (1) lembar uji fungsi, (2) lembar uji persistensi data, 
 
 ## 5.3 Instrumen 1: Lembar Uji Fungsi
 
-Lembar ini memeriksa fitur inti beserta validasi input.
+Lembar ini memeriksa fitur inti beserta validasi input. Butir dijalankan **berurutan** pada database baru (stack dari clone bersih dengan volume kosong) karena data satu butir dipakai butir berikutnya:
+
+- TF-02 membuat sesi **Uji SiAsis** (kuota 2). TF-03 sampai TF-07 memakai sesi ini sehingga kuotanya penuh setelah TF-06.
+- TF-08 sampai TF-13 memakai sesi contoh **Cloud Computing – Docker Compose dan volume** (kuota 5, terisi 2 dari init.sql) karena sesi Uji SiAsis sudah penuh. Setelah TF-13 sesi ini juga penuh (Contoh A, Contoh B, Mahasiswa Uji 4, 5, dan 7).
+- Baris dari TF-03, TF-06, dan TF-09 menjadi data awal untuk lembar uji persistensi (TP-01).
+
+Butir yang sama tersedia sebagai test otomatis di `tests/Fungsi/LembarUjiFungsiTest.php` dengan urutan dan data yang sama.
 
 | ID | Skenario dan data uji | Hasil yang diharapkan | Hasil aktual | Status |
 |---|---|---|---|---|
-| TF-01 | Buka http://IP-VM:8080 | Halaman daftar sesi tampil dan memuat dua sesi contoh dari init.sql | ......... | Lulus / Gagal |
-| TF-02 | Tambah sesi: Cloud Computing, "Uji SiAsis", 27-11-2026, 09.00, kuota 2 | Sesi baru muncul di daftar dan ada di tabel sesi | ......... | Lulus / Gagal |
-| TF-03 | Daftar ke sesi TF-02: Mahasiswa Uji 1, NIM 230000000011, pertanyaan "Apa itu healthcheck?" | Muncul di antrean nomor 1 dengan status menunggu; baris ada di tabel permintaan | ......... | Lulus / Gagal |
-| TF-04 | Daftar dengan nama kosong | Ditolak, pesan "Nama wajib diisi"; jumlah baris tidak bertambah | ......... | Lulus / Gagal |
-| TF-05 | Daftar dengan NIM "23ABC" | Ditolak, pesan "NIM harus 12 digit angka" | ......... | Lulus / Gagal |
-| TF-06 | Isi kuota sesi TF-02 sampai penuh (2 peserta), lalu daftarkan peserta ke-3 | Peserta ke-3 ditolak dengan pesan kuota penuh; sisa kuota tampil 0 | ......... | Lulus / Gagal |
-| TF-07 | Asisten mengubah status TF-03 menjadi dibahas, lalu selesai | Status berubah di halaman antrean dan di kolom status database | ......... | Lulus / Gagal |
-| TF-08 | Isi pertanyaan dengan teks `<script>alert(1)</script>` | Teks tampil apa adanya, tidak dieksekusi (output di-escape); data tersimpan dengan prepared statement | ......... | Lulus / Gagal |
-| TF-09 | Daftar dengan lampiran error.png (300 KB) | Tersimpan; kolom lampiran_key terisi; objek ada di bucket asistensi | ......... | Lulus / Gagal |
-| TF-10 | Daftar dengan lampiran tugas.exe, lalu dengan foto 2,5 MB | Keduanya ditolak aplikasi dengan pesan tipe tidak didukung / ukuran melebihi 2 MB; tidak ada objek baru | ......... | Lulus / Gagal |
-| TF-11 | Asisten membuka lampiran dari halaman antrean | Berkas tampil atau terunduh utuh lewat lampiran.php; permintaan tanpa lampiran tidak menampilkan tautan | ......... | Lulus / Gagal |
-| TF-12 | Daftar dengan foto 4 MB (melebihi batas Nginx 3 MB) | Ditolak Nginx dengan 413 Request Entity Too Large sebelum sampai ke PHP; tidak ada baris atau objek baru | ......... | Lulus / Gagal |
-| TF-13 | Jalankan docker compose stop minio, daftar dengan lampiran, lalu docker compose start minio | Aplikasi menampilkan pesan gagal mengunggah lampiran; tidak ada baris permintaan baru; setelah minio dinyalakan, pendaftaran dengan lampiran berhasil lagi | ......... | Lulus / Gagal |
+| TF-01 | Buka http://IP-VM:8080 | Halaman daftar sesi tampil dan memuat tepat dua sesi contoh dari init.sql | ......... | Lulus / Gagal |
+| TF-02 | Di /asisten, tambah sesi: Cloud Computing, "Uji SiAsis", 27-11-2026, 09.00, kuota 2 | Dialihkan ke daftar sesi; sesi baru muncul dengan sisa kuota 2 dan ada di tabel sesi | ......... | Lulus / Gagal |
+| TF-03 | Daftar ke sesi TF-02: Mahasiswa Uji 1, NIM 230000000011, pertanyaan "Apa itu healthcheck?" | Dialihkan ke halaman antrean; muncul di antrean nomor 1 dengan status menunggu; baris ada di tabel permintaan | ......... | Lulus / Gagal |
+| TF-04 | Daftar ke sesi TF-02 dengan nama kosong, NIM 230000000012 | Ditolak, pesan "Nama wajib diisi"; jumlah baris tidak bertambah | ......... | Lulus / Gagal |
+| TF-05 | Daftar ke sesi TF-02: Mahasiswa Uji 2, NIM "23ABC" | Ditolak, pesan "NIM harus 12 digit angka"; jumlah baris tidak bertambah | ......... | Lulus / Gagal |
+| TF-06 | Isi kuota sesi TF-02 sampai penuh dengan Mahasiswa Uji 2 (NIM 230000000012), lalu daftarkan Mahasiswa Uji 3 (NIM 230000000013) | Peserta ke-3 ditolak dengan pesan kuota penuh; sisa kuota tampil 0 | ......... | Lulus / Gagal |
+| TF-07 | Asisten mengubah status Mahasiswa Uji 1 (TF-03) menjadi dibahas, lalu selesai | Status berubah di halaman antrean dan di kolom status database | ......... | Lulus / Gagal |
+| TF-08 | Daftar ke sesi contoh: Mahasiswa Uji 4, NIM 230000000014, pertanyaan `<script>alert(1)</script>` | Teks tampil apa adanya di halaman asisten, tidak dieksekusi (output di-escape); data tersimpan dengan prepared statement | ......... | Lulus / Gagal |
+| TF-09 | Daftar ke sesi contoh: Mahasiswa Uji 5, NIM 230000000015, lampiran error.png (300 KB) | Tersimpan; tautan lampiran tampil di halaman asisten; kolom lampiran_key terisi; objek ada di bucket siasis | ......... | Lulus / Gagal |
+| TF-10 | Daftar ke sesi contoh: Mahasiswa Uji 6, NIM 230000000016, dengan lampiran tugas.exe, lalu dengan foto 2,5 MB | Keduanya ditolak aplikasi dengan pesan tipe tidak didukung / ukuran melebihi 2 MB; jumlah antrean tidak bertambah; tidak ada objek baru | ......... | Lulus / Gagal |
+| TF-11 | Asisten membuka lampiran TF-09 dari halaman antrean sesi contoh | Berkas tampil atau terunduh utuh lewat lampiran.php; permintaan tanpa lampiran (Mahasiswa Contoh A, TF-08) tidak menampilkan tautan | ......... | Lulus / Gagal |
+| TF-12 | Daftar ke sesi contoh: Mahasiswa Uji 6, NIM 230000000016, dengan foto 4 MB (melebihi batas Nginx 3 MB) | Ditolak Nginx dengan 413 Request Entity Too Large sebelum sampai ke PHP; tidak ada baris atau objek baru | ......... | Lulus / Gagal |
+| TF-13 | Jalankan docker compose stop minio, daftar ke sesi contoh: Mahasiswa Uji 7, NIM 230000000017, dengan lampiran error.png, lalu docker compose start minio dan daftar ulang | Aplikasi menampilkan pesan gagal mengunggah lampiran; tidak ada baris permintaan baru; setelah minio dinyalakan, pendaftaran dengan lampiran berhasil lagi | ......... | Lulus / Gagal |
 
 ## 5.4 Instrumen 2: Lembar Uji Persistensi Data
 
@@ -286,7 +292,7 @@ Lembar ini membuktikan data tetap ada setelah container dibuat ulang dengan volu
 
 | ID | Langkah dan perintah | Hasil yang diharapkan | Hasil aktual | Status |
 |---|---|---|---|---|
-| TP-01 | Catat data awal: SELECT id, nama, status, lampiran_key FROM permintaan; (via docker compose exec db mysql -u app_user -p asistensi) | Baris dari TF-03, TF-06, dan TF-09 ada; jumlah baris dicatat | ......... | Lulus / Gagal |
+| TP-01 | Catat data awal: SELECT id, nama, status, lampiran_key FROM permintaan; (via docker compose exec db mysql -u app_user -p siasis) | Baris dari TF-03, TF-06, dan TF-09 ada; jumlah baris dicatat | ......... | Lulus / Gagal |
 | TP-02 | docker compose down (tanpa -v), lalu docker volume ls | Container terhapus; volume db_data, minio_data, dan portainer_data proyek masih tercantum | ......... | Lulus / Gagal |
 | TP-03 | docker compose up -d --force-recreate, lalu docker compose ps | Container baru dibuat; nginx, php, db, minio, dan portainer Up (db healthy); login Portainer dengan akun yang sama masih berhasil | ......... | Lulus / Gagal |
 | TP-04 | Ulangi SELECT pada TP-01, buka halaman antrean, lalu buka lampiran TF-09 | Jumlah baris, isi, dan status sama persis dengan TP-01; lampiran TF-09 tetap terbuka utuh | ......... | Lulus / Gagal |
@@ -310,7 +316,7 @@ Daftar ini memeriksa konfigurasi port, jaringan, volume, object storage, dan kea
 | D-08 | Port 9000 tidak terbuka ke host | docker compose ps pada php hanya 9000/tcp, tanpa pemetaan | ......... |
 | D-09 | Image MinIO dapat ditarik di VM lab | docker compose pull minio berhasil tanpa pull access denied | ......... |
 | D-10 | MinIO tidak terbuka ke host | docker compose ps pada minio tanpa pemetaan port; S3 API hanya diakses php | ......... |
-| D-11 | Objek lampiran tersimpan di volume | docker run --rm -v <proyek>_minio_data:/data alpine ls -R /data/asistensi menampilkan folder permintaan/ | ......... |
+| D-11 | Objek lampiran tersimpan di volume | docker run --rm -v <proyek>_minio_data:/data alpine ls -R /data/siasis menampilkan folder permintaan/ | ......... |
 | D-12 | Semua service berada di jaringan yang sama | docker network inspect asistensi_net menampilkan container nginx, php, db, dan minio | ......... |
 | D-13 | Portainer dapat diakses | https://IP-VM:9443 terbuka, login admin berhasil, environment local menampilkan kelima container | ......... |
 | D-14 | Portainer terpisah dari jaringan aplikasi | docker network inspect admin_net hanya berisi portainer; asistensi_net tidak berisi portainer | ......... |

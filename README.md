@@ -97,15 +97,20 @@ docker compose up -d --build php
 
 ## Test Otomatis Uji Fungsi
 
-Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-11 pada lembar uji fungsi. Test mengirim request ke stack yang sedang berjalan seperti browser, jadi jalankan `docker compose up -d` terlebih dahulu. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
+Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-13 pada lembar uji fungsi. Test mengirim request ke stack yang sedang berjalan seperti browser. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
+
+Butir dijalankan berurutan dengan data yang sama seperti lembar uji (sesi "Uji SiAsis", Mahasiswa Uji 1 sampai 7), sehingga **harus dijalankan pada database baru**. Bila database sudah berisi data lain, TF-01 gagal dan butir lain dilewati. Untuk mengosongkan data aplikasi tanpa menghapus akun Portainer:
 
 ```bash
+docker compose down
+docker volume rm siasis_db_data siasis_minio_data
+docker compose up -d
 cd tests
 composer install
 vendor/bin/phpunit --testdox
 ```
 
-Secara bawaan test mengakses `http://localhost:8080`. Untuk menguji VM lab, atur alamatnya lewat `SIASIS_URL`, misalnya `SIASIS_URL=http://IP-VM:8080 vendor/bin/phpunit --testdox`. Setiap test membuat sesi baru dengan topik `Uji SiAsis <acak>`, sehingga data uji ikut tersimpan di database dan bucket.
+Secara bawaan test mengakses `http://localhost:8080`; untuk VM lab atur `SIASIS_URL=http://IP-VM:8080`. TF-13 mematikan dan menyalakan kembali service minio lewat `docker compose`, sehingga butir ini dilewati bila stack yang diuji bukan di host yang sama. Setelah test selesai, data uji tetap tersimpan dan dapat dipakai untuk lembar uji persistensi (TP-01).
 
 ## Perintah Berguna
 

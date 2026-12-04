@@ -25,11 +25,6 @@ $oldAntrean = [
     'pertanyaan' => '',
 ];
 
-// Nginx mengalihkan ke sini (error_page 413) bila unggahan melebihi client_max_body_size
-if (($_GET['galat'] ?? '') === 'ukuran_lampiran') {
-    $errorsForm[] = 'Ukuran lampiran melebihi 2 MB.';
-}
-
 // Proses pengiriman form (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $aksi = $_POST['aksi'] ?? '';
@@ -150,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pesanError = 'Terjadi kesalahan saat menyimpan pendaftaran antrean.';
             } catch (Aws\Exception\AwsException $exception) {
                 error_log('Gagal mengunggah lampiran: ' . $exception->getMessage());
-                $pesanError = 'Terjadi kesalahan saat menyimpan lampiran.';
+                $pesanError = 'Gagal mengunggah lampiran, silakan coba lagi.';
             }
         }
     }
