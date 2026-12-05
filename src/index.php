@@ -2,6 +2,15 @@
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/config/storage.php';
+
+// Tipe lampiran yang diterima beserta ekstensi nama objeknya
+const EKSTENSI_LAMPIRAN = [
+    'image/png'       => 'png',
+    'image/jpeg'      => 'jpg',
+    'application/pdf' => 'pdf',
+];
+const BATAS_LAMPIRAN = 2 * 1024 * 1024;
 
 $daftarSesi = [];
 $pesanSukses = null;
@@ -9,14 +18,6 @@ $pesanError = null;
 $errorsForm = [];
 
 // Menyimpan nilai input lama jika terjadi error validasi
-$oldSesi = [
-    'mata_kuliah' => '',
-    'topik'       => '',
-    'tanggal'     => '',
-    'jam_mulai'   => '',
-    'kuota'       => '',
-];
-
 $oldAntrean = [
     'sesi_id'    => '',
     'nama'       => '',
@@ -27,56 +28,6 @@ $oldAntrean = [
 // Proses pengiriman form (POST)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $aksi = $_POST['aksi'] ?? '';
-
-    // =========================================================================
-    // AKSI 1: TAMBAH SESI ASISTENSI BARU
-    // =========================================================================
-    if ($aksi === 'tambah_sesi') {
-        $oldSesi['mata_kuliah'] = trim((string) ($_POST['mata_kuliah'] ?? ''));
-        $oldSesi['topik']       = trim((string) ($_POST['topik'] ?? ''));
-        $oldSesi['tanggal']     = trim((string) ($_POST['tanggal'] ?? ''));
-        $oldSesi['jam_mulai']   = trim((string) ($_POST['jam_mulai'] ?? ''));
-        $oldSesi['kuota']       = trim((string) ($_POST['kuota'] ?? ''));
-
-        // Validasi Input Tambah Sesi
-        if ($oldSesi['mata_kuliah'] === '' || mb_strlen($oldSesi['mata_kuliah']) > 100) {
-            $errorsForm[] = 'Mata kuliah wajib diisi (maksimal 100 karakter).';
-        }
-        if ($oldSesi['topik'] === '' || mb_strlen($oldSesi['topik']) > 150) {
-            $errorsForm[] = 'Topik wajib diisi (maksimal 150 karakter).';
-        }
-        if ($oldSesi['tanggal'] === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $oldSesi['tanggal'])) {
-            $errorsForm[] = 'Tanggal wajib diisi dengan format yang valid.';
-        }
-        if ($oldSesi['jam_mulai'] === '' || !preg_match('/^\d{2}:\d{2}$/', $oldSesi['jam_mulai'])) {
-            $errorsForm[] = 'Jam mulai wajib diisi dengan format yang valid.';
-        }
-        if (!ctype_digit($oldSesi['kuota']) || (int) $oldSesi['kuota'] < 1) {
-            $errorsForm[] = 'Kuota wajib berupa angka minimal 1.';
-        }
-
-        if (count($errorsForm) === 0) {
-            try {
-                $stmtInsert = db()->prepare('
-                    INSERT INTO sesi (mata_kuliah, topik, tanggal, jam_mulai, kuota)
-                    VALUES (:mata_kuliah, :topik, :tanggal, :jam_mulai, :kuota)
-                ');
-                $stmtInsert->execute([
-                    ':mata_kuliah' => $oldSesi['mata_kuliah'],
-                    ':topik'       => $oldSesi['topik'],
-                    ':tanggal'     => $oldSesi['tanggal'],
-                    ':jam_mulai'   => $oldSesi['jam_mulai'],
-                    ':kuota'       => (int) $oldSesi['kuota'],
-                ]);
-
-                $pesanSukses = 'Sesi asistensi baru berhasil ditambahkan.';
-                $oldSesi = ['mata_kuliah' => '', 'topik' => '', 'tanggal' => '', 'jam_mulai' => '', 'kuota' => ''];
-            } catch (PDOException $exception) {
-                error_log('Gagal menambah sesi: ' . $exception->getMessage());
-                $pesanError = 'Terjadi kesalahan saat menyimpan sesi ke database.';
-            }
-        }
-    }
 
     // =========================================================================
     // AKSI 2: DAFTAR ANTREAN (PERMINTAAN) ASISTENSI
@@ -91,14 +42,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!ctype_digit($oldAntrean['sesi_id']) || (int) $oldAntrean['sesi_id'] < 1) {
             $errorsForm[] = 'Pilih sesi asistensi yang valid.';
         }
-        if ($oldAntrean['nama'] === '' || mb_strlen($oldAntrean['nama']) > 100) {
-            $errorsForm[] = 'Nama mahasiswa wajib diisi (maksimal 100 karakter).';
+        if ($oldAntrean['nama'] === '') {
+            $errorsForm[] = 'Nama wajib diisi.';
+        } elseif (mb_strlen($oldAntrean['nama']) > 100) {
+            $errorsForm[] = 'Nama maksimal 100 karakter.';
         }
         if (!preg_match('/^\d{12}$/', $oldAntrean['nim'])) {
-            $errorsForm[] = 'NIM wajib terdiri dari tepat 12 digit angka.';
+            $errorsForm[] = 'NIM harus 12 digit angka.';
         }
         if ($oldAntrean['pertanyaan'] === '' || mb_strlen($oldAntrean['pertanyaan']) > 500) {
             $errorsForm[] = 'Pertanyaan/kendala wajib diisi (maksimal 500 karakter).';
+        }
+
+        // Lampiran opsional; tipe ditentukan dari isi berkas, bukan ekstensi
+        $lampiran = null;
+        $berkas = $_FILES['lampiran'] ?? null;
+        if (is_array($berkas) && $berkas['error'] !== UPLOAD_ERR_NO_FILE) {
+            $mime = $berkas['error'] === UPLOAD_ERR_OK
+                ? (string) (new finfo(FILEINFO_MIME_TYPE))->file($berkas['tmp_name'])
+                : '';
+
+            if (in_array($berkas['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $berkas['size'] > BATAS_LAMPIRAN) {
+                $errorsForm[] = 'Ukuran lampiran melebihi 2 MB.';
+            } elseif ($berkas['error'] !== UPLOAD_ERR_OK) {
+                $errorsForm[] = 'Lampiran gagal diunggah, silakan coba lagi.';
+            } elseif (!isset(EKSTENSI_LAMPIRAN[$mime])) {
+                $errorsForm[] = 'Lampiran ditolak: tipe tidak didukung (hanya PNG, JPG, atau PDF).';
+            } else {
+                $lampiran = [
+                    'path' => $berkas['tmp_name'],
+                    'nama' => basename((string) $berkas['name']),
+                    'mime' => $mime,
+                ];
+            }
         }
 
         if (count($errorsForm) === 0) {
@@ -120,23 +96,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif (((int) $dataSesi['kuota'] - (int) $dataSesi['terisi']) <= 0) {
                     $errorsForm[] = 'Maaf, kuota untuk sesi asistensi tersebut sudah penuh.';
                 } else {
-                    $stmtDaftar = $pdo->prepare('
-                        INSERT INTO permintaan (sesi_id, nama, nim, pertanyaan, status)
-                        VALUES (:sesi_id, :nama, :nim, :pertanyaan, \'menunggu\')
-                    ');
-                    $stmtDaftar->execute([
-                        ':sesi_id'    => (int) $oldAntrean['sesi_id'],
-                        ':nama'       => $oldAntrean['nama'],
-                        ':nim'        => $oldAntrean['nim'],
-                        ':pertanyaan' => $oldAntrean['pertanyaan'],
-                    ]);
+                    // Unggah lampiran ke MinIO dengan nama objek acak
+                    $lampiranKey = null;
+                    $lampiranNama = null;
+                    if ($lampiran !== null) {
+                        $lampiranKey = sprintf(
+                            'permintaan/%d/%s.%s',
+                            (int) $oldAntrean['sesi_id'],
+                            bin2hex(random_bytes(8)),
+                            EKSTENSI_LAMPIRAN[$lampiran['mime']]
+                        );
+                        $lampiranNama = $lampiran['nama'];
+                        s3()->putObject([
+                            'Bucket'      => bucket(),
+                            'Key'         => $lampiranKey,
+                            'SourceFile'  => $lampiran['path'],
+                            'ContentType' => $lampiran['mime'],
+                        ]);
+                    }
 
-                    $pesanSukses = 'Pendaftaran antrean berhasil! Silakan tunggu giliran pada Halaman Asisten.';
-                    $oldAntrean = ['sesi_id' => '', 'nama' => '', 'nim' => '', 'pertanyaan' => ''];
+                    try {
+                        $stmtDaftar = $pdo->prepare('
+                            INSERT INTO permintaan (sesi_id, nama, nim, pertanyaan, lampiran_key, lampiran_nama, status)
+                            VALUES (:sesi_id, :nama, :nim, :pertanyaan, :lampiran_key, :lampiran_nama, \'menunggu\')
+                        ');
+                        $stmtDaftar->execute([
+                            ':sesi_id'       => (int) $oldAntrean['sesi_id'],
+                            ':nama'          => $oldAntrean['nama'],
+                            ':nim'           => $oldAntrean['nim'],
+                            ':pertanyaan'    => $oldAntrean['pertanyaan'],
+                            ':lampiran_key'  => $lampiranKey,
+                            ':lampiran_nama' => $lampiranNama,
+                        ]);
+                    } catch (PDOException $exception) {
+                        // Hapus objek yang sudah terunggah agar tidak tertinggal di bucket
+                        if ($lampiranKey !== null) {
+                            s3()->deleteObject(['Bucket' => bucket(), 'Key' => $lampiranKey]);
+                        }
+                        throw $exception;
+                    }
+
+                    // Redirect ke halaman antrean agar mahasiswa melihat nomor urutnya
+                    header('Location: /antrean.php?sesi=' . (int) $oldAntrean['sesi_id'], true, 303);
+                    exit;
                 }
             } catch (PDOException $exception) {
                 error_log('Gagal mendaftar antrean: ' . $exception->getMessage());
                 $pesanError = 'Terjadi kesalahan saat menyimpan pendaftaran antrean.';
+            } catch (Aws\Exception\AwsException $exception) {
+                error_log('Gagal mengunggah lampiran: ' . $exception->getMessage());
+                $pesanError = 'Gagal mengunggah lampiran, silakan coba lagi.';
             }
         }
     }
@@ -250,7 +259,7 @@ try {
         <!-- FORM DAFTAR ANTREAN MAHASISWA -->
         <section style="margin-bottom: 32px;">
             <h2>Daftar Antrean Asistensi</h2>
-            <form method="POST" action="/" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
+            <form method="POST" action="/" enctype="multipart/form-data" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
                 <input type="hidden" name="aksi" value="daftar_antrean">
 
                 <div>
@@ -287,47 +296,13 @@ try {
                 </div>
 
                 <div>
+                    <label for="lampiran" style="display:block;font-weight:600;margin-bottom:4px;">Lampiran (opsional)</label>
+                    <input type="file" id="lampiran" name="lampiran" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf">
+                    <small style="display:block;color:#6b7280;margin-top:4px;">PNG, JPG, atau PDF, maksimal 2 MB.</small>
+                </div>
+
+                <div>
                     <button type="submit" style="padding:10px 16px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Daftar Antrean</button>
-                </div>
-            </form>
-        </section>
-
-        <hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0;">
-
-        <!-- FORM TAMBAH SESI ASISTENSI -->
-        <section>
-            <h2>Tambah Sesi Asistensi Baru</h2>
-            <form method="POST" action="/" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
-                <input type="hidden" name="aksi" value="tambah_sesi">
-
-                <div>
-                    <label for="mata_kuliah" style="display:block;font-weight:600;margin-bottom:4px;">Mata Kuliah</label>
-                    <input type="text" id="mata_kuliah" name="mata_kuliah" maxlength="100" required value="<?= e($oldSesi['mata_kuliah']) ?>" placeholder="Contoh: Cloud Computing" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
-
-                <div>
-                    <label for="topik" style="display:block;font-weight:600;margin-bottom:4px;">Topik Asistensi</label>
-                    <input type="text" id="topik" name="topik" maxlength="150" required value="<?= e($oldSesi['topik']) ?>" placeholder="Contoh: Deployment Docker Compose" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
-
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div>
-                        <label for="tanggal" style="display:block;font-weight:600;margin-bottom:4px;">Tanggal</label>
-                        <input type="date" id="tanggal" name="tanggal" required value="<?= e($oldSesi['tanggal']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                    </div>
-                    <div>
-                        <label for="jam_mulai" style="display:block;font-weight:600;margin-bottom:4px;">Jam Mulai</label>
-                        <input type="time" id="jam_mulai" name="jam_mulai" required value="<?= e($oldSesi['jam_mulai']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                    </div>
-                </div>
-
-                <div>
-                    <label for="kuota" style="display:block;font-weight:600;margin-bottom:4px;">Kuota Mahasiswa</label>
-                    <input type="number" id="kuota" name="kuota" min="1" required value="<?= e($oldSesi['kuota']) ?>" placeholder="Contoh: 5" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
-
-                <div>
-                    <button type="submit" style="padding:10px 16px;background:#059669;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Simpan Sesi</button>
                 </div>
             </form>
         </section>

@@ -3,3 +3,6 @@
 .idea/
 Thumbs.db
 .DS_Store
+tests/vendor/
+tests/.phpunit.cache/
+tests/.phpunit.result.cache
