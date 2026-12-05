@@ -288,7 +288,7 @@ Butir yang sama tersedia sebagai test otomatis di `tests/Fungsi/LembarUjiFungsiT
 
 ## 5.4 Instrumen 2: Lembar Uji Persistensi Data
 
-Lembar ini membuktikan data tetap ada setelah container dibuat ulang dengan volume yang sama.
+Lembar ini membuktikan data tetap ada setelah container dibuat ulang dengan volume yang sama. Lembar dijalankan sesudah lembar uji fungsi tanpa mengosongkan database, karena TP-01 memakai baris dari TF-03, TF-06, dan TF-09. Butir yang sama tersedia sebagai test otomatis di `tests/Persistensi/LembarUjiPersistensiTest.php`; test ini menjalankan perintah docker compose sehingga harus dijalankan di host Docker yang sama.
 
 | ID | Langkah dan perintah | Hasil yang diharapkan | Hasil aktual | Status |
 |---|---|---|---|---|
@@ -296,7 +296,7 @@ Lembar ini membuktikan data tetap ada setelah container dibuat ulang dengan volu
 | TP-02 | docker compose down (tanpa -v), lalu docker volume ls | Container terhapus; volume db_data, minio_data, dan portainer_data proyek masih tercantum | ......... | Lulus / Gagal |
 | TP-03 | docker compose up -d --force-recreate, lalu docker compose ps | Container baru dibuat; nginx, php, db, minio, dan portainer Up (db healthy); login Portainer dengan akun yang sama masih berhasil | ......... | Lulus / Gagal |
 | TP-04 | Ulangi SELECT pada TP-01, buka halaman antrean, lalu buka lampiran TF-09 | Jumlah baris, isi, dan status sama persis dengan TP-01; lampiran TF-09 tetap terbuka utuh | ......... | Lulus / Gagal |
-| TP-05 | docker compose restart db minio, lalu ulangi TF-01 dan buka lampiran TF-09 | Aplikasi tersambung kembali ke database dan object storage tanpa mengubah konfigurasi; lampiran tetap terbuka | ......... | Lulus / Gagal |
+| TP-05 | docker compose restart db minio, lalu ulangi TF-01 (kedua sesi contoh tampil; sesi Uji SiAsis tetap ada) dan buka lampiran TF-09 | Aplikasi tersambung kembali ke database dan object storage tanpa mengubah konfigurasi; lampiran tetap terbuka | ......... | Lulus / Gagal |
 
 Hasil TP-01 dan TP-04 disandingkan dalam satu gambar (sebelum dan sesudah) sebagai bukti utama persistensi. Perintah `docker compose down -v` tidak dipakai pada pengujian ini karena akan menghapus volume.
 

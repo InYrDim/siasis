@@ -97,7 +97,7 @@ docker compose up -d --build php
 
 ## Test Otomatis Uji Fungsi
 
-Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-13 pada lembar uji fungsi. Test mengirim request ke stack yang sedang berjalan seperti browser. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
+Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-13 pada lembar uji fungsi dan TP-01 sampai TP-05 pada lembar uji persistensi. Test mengirim request ke stack yang sedang berjalan seperti browser. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
 
 Butir dijalankan berurutan dengan data yang sama seperti lembar uji (sesi "Uji SiAsis", Mahasiswa Uji 1 sampai 7), sehingga **harus dijalankan pada database baru**. Bila database sudah berisi data lain, TF-01 gagal dan butir lain dilewati. Untuk mengosongkan data aplikasi tanpa menghapus akun Portainer:
 
@@ -110,7 +110,15 @@ composer install
 vendor/bin/phpunit --testdox
 ```
 
-Secara bawaan test mengakses `http://localhost:8080`; untuk VM lab atur `SIASIS_URL=http://IP-VM:8080`. TF-13 mematikan dan menyalakan kembali service minio lewat `docker compose`, sehingga butir ini dilewati bila stack yang diuji bukan di host yang sama. Setelah test selesai, data uji tetap tersimpan dan dapat dipakai untuk lembar uji persistensi (TP-01).
+Secara bawaan test mengakses `http://localhost:8080`; untuk VM lab atur `SIASIS_URL=http://IP-VM:8080`. TF-13 mematikan dan menyalakan kembali service minio lewat `docker compose`, sehingga butir ini dilewati bila stack yang diuji bukan di host yang sama.
+
+Perintah di atas menjalankan lembar uji fungsi lalu lembar uji persistensi (TP-01 sampai TP-05). Lembar persistensi memakai data hasil lembar uji fungsi, menjalankan `docker compose down` (tanpa `-v`), `up -d --force-recreate`, dan `restart db minio`, lalu memastikan data dan lampiran tetap sama. Lembar ini tidak menambah data sehingga boleh diulang tanpa reset:
+
+```bash
+vendor/bin/phpunit --testdox --testsuite Persistensi
+```
+
+TP-03 memeriksa akun admin Portainer lewat `https://localhost:9443/api/users/admin/check`, jadi buat akun admin Portainer terlebih dahulu.
 
 ## Perintah Berguna
 

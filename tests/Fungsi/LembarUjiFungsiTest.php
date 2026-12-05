@@ -268,12 +268,12 @@ final class LembarUjiFungsiTest extends TestCase
         }
         $jumlahAwal = $this->jumlahAntrean($this->browser, $sesiContoh);
 
-        Compose::jalankan('stop minio');
+        Compose::jalankan(['stop', 'minio']);
         try {
             $gagal = $this->daftarDenganLampiran($this->browser, $sesiContoh, $isian,
                 new CURLStringFile(Berkas::png(300), 'error.png', 'image/png'));
         } finally {
-            Compose::jalankan('start minio');
+            Compose::jalankan(['start', 'minio']);
         }
 
         $this->assertFalse($gagal->isRedirect());

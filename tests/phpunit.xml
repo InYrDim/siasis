@@ -7,6 +7,10 @@
         <testsuite name="Fungsi">
             <directory>Fungsi</directory>
         </testsuite>
+        <!-- Memakai data hasil lembar uji fungsi, jadi dijalankan sesudahnya -->
+        <testsuite name="Persistensi">
+            <directory>Persistensi</directory>
+        </testsuite>
     </testsuites>
     <php>
         <!-- Alamat stack yang diuji; timpa dengan env SIASIS_URL untuk VM lab -->
