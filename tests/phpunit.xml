@@ -11,6 +11,9 @@
         <testsuite name="Persistensi">
             <directory>Persistensi</directory>
         </testsuite>
+        <testsuite name="Deployment">
+            <directory>Deployment</directory>
+        </testsuite>
     </testsuites>
     <php>
         <!-- Alamat stack yang diuji; timpa dengan env SIASIS_URL untuk VM lab -->

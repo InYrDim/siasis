@@ -47,12 +47,16 @@ final class Compose
      */
     public static function exec(array $perintah, string $masukan = ''): array
     {
-        $proses = proc_open($perintah, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipa);
+        // stderr ditulis ke berkas: pull/build menulis banyak progres ke stderr, dan pipe yang
+        // tidak dibaca akan penuh sehingga proses berhenti menunggu (deadlock)
+        $berkasGalat = tempnam(sys_get_temp_dir(), 'siasis-stderr');
+        $proses = proc_open($perintah, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', $berkasGalat, 'w']], $pipa);
         fwrite($pipa[0], $masukan);
         fclose($pipa[0]);
         $keluaran = (string) stream_get_contents($pipa[1]);
-        $galat = (string) stream_get_contents($pipa[2]);
         $kode = proc_close($proses);
+        $galat = (string) file_get_contents($berkasGalat);
+        unlink($berkasGalat);
 
         if ($kode !== 0) {
             throw new RuntimeException(implode(' ', $perintah) . " gagal:\n" . $galat . $keluaran);

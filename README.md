@@ -97,7 +97,7 @@ docker compose up -d --build php
 
 ## Test Otomatis Uji Fungsi
 
-Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-13 pada lembar uji fungsi dan TP-01 sampai TP-05 pada lembar uji persistensi. Test mengirim request ke stack yang sedang berjalan seperti browser. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
+Folder `tests/` berisi test black-box HTTP (PHPUnit) untuk butir TF-01 sampai TF-13 pada lembar uji fungsi TP-01 sampai TP-05 pada lembar uji persistensi, dan D-01 sampai D-15 pada daftar periksa deployment. Test mengirim request ke stack yang sedang berjalan seperti browser. Butuh PHP 8.4 di host dengan ekstensi `curl`, `dom`, dan `gd`.
 
 Butir dijalankan berurutan dengan data yang sama seperti lembar uji (sesi "Uji SiAsis", Mahasiswa Uji 1 sampai 7), sehingga **harus dijalankan pada database baru**. Bila database sudah berisi data lain, TF-01 gagal dan butir lain dilewati. Untuk mengosongkan data aplikasi tanpa menghapus akun Portainer:
 
@@ -119,6 +119,14 @@ vendor/bin/phpunit --testdox --testsuite Persistensi
 ```
 
 TP-03 memeriksa akun admin Portainer lewat `https://localhost:9443/api/users/admin/check`, jadi buat akun admin Portainer terlebih dahulu.
+
+Terakhir dijalankan daftar periksa deployment (D-01 sampai D-15), yang hanya membaca keadaan stack sehingga boleh diulang:
+
+```bash
+PORTAINER_USER=admin PORTAINER_PASSWORD='password-admin' vendor/bin/phpunit --testdox --testsuite Deployment
+```
+
+Tanpa `PORTAINER_USER` dan `PORTAINER_PASSWORD`, D-13 ditandai *incomplete* dan login Portainer diperiksa manual. D-09 menarik image MinIO sehingga butuh koneksi internet. D-15 meng-clone commit terakhir ke folder sementara lalu membangun image php dengan nama project `siasis-clone`, sehingga stack yang sedang berjalan tidak tersentuh.
 
 ## Perintah Berguna
 

@@ -302,7 +302,7 @@ Hasil TP-01 dan TP-04 disandingkan dalam satu gambar (sebelum dan sesudah) sebag
 
 ## 5.5 Instrumen 3: Daftar Periksa Deployment
 
-Daftar ini memeriksa konfigurasi port, jaringan, volume, object storage, dan keamanan konfigurasi.
+Daftar ini memeriksa konfigurasi port, jaringan, volume, object storage, dan keamanan konfigurasi. Butir yang sama tersedia sebagai test otomatis di `tests/Deployment/DaftarPeriksaDeploymentTest.php`, dijalankan di host Docker yang sama sesudah lembar uji fungsi (D-11 memakai lampiran TF-09). Dua butir tetap memerlukan pemeriksaan manual: login D-13 bila kredensial Portainer tidak diberikan ke test lewat `PORTAINER_USER` dan `PORTAINER_PASSWORD`, serta `docker compose up -d --build` penuh pada D-15; test D-15 hanya memastikan clone bersih memuat semua berkas yang dibutuhkan (config valid dan image php dapat dibangun).
 
 | ID | Butir yang diperiksa | Cara memeriksa | Ya / Tidak |
 |---|---|---|---|
