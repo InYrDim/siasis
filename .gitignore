@@ -6,3 +6,5 @@ Thumbs.db
 tests/vendor/
 tests/.phpunit.cache/
 tests/.phpunit.result.cache
+tests/bukti/node_modules/
+tests/bukti/berkas/
