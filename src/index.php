@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/config/storage.php';
 
 // Tipe lampiran yang diterima beserta ekstensi nama objeknya
@@ -177,135 +178,152 @@ try {
     error_log('Kesalahan database pada halaman utama: ' . $exception->getMessage());
     $pesanError = 'Gagal terhubung ke database. Silakan coba lagi nanti.';
 }
+
+// Ringkasan angka untuk kartu statistik
+$sesiTersedia = count(array_filter($daftarSesi, fn (array $s): bool => (int) $s['sisa_kuota'] > 0));
+$totalSisaKuota = array_sum(array_map(fn (array $s): int => max(0, (int) $s['sisa_kuota']), $daftarSesi));
+
+awalHalaman('Daftar Sesi Asistensi', 'Pilih sesi yang tersedia lalu daftarkan diri ke antrean asistensi.', '/');
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Sesi Asistensi - SiAsis</title>
-    <link rel="stylesheet" href="/assets/style.css">
-</head>
-<body>
-    <main class="container">
-        <header class="page-header">
-            <h1>Daftar Sesi Asistensi</h1>
-            <nav class="nav-links">
-                <a href="/asisten/">Halaman Asisten</a>
-            </nav>
-        </header>
+                <?php if ($pesanSukses !== null): ?>
+                    <div class="alert alert-success" role="status">
+                        <?= ikon('cek') ?>
+                        <div><?= e($pesanSukses) ?></div>
+                    </div>
+                <?php endif; ?>
 
-        <?php if ($pesanSukses !== null): ?>
-            <div class="alert-success" role="status" style="background:#dcfce7;color:#166534;padding:12px;border-radius:6px;margin-bottom:16px;">
-                <?= e($pesanSukses) ?>
-            </div>
-        <?php endif; ?>
+                <?php if ($pesanError !== null): ?>
+                    <div class="alert alert-error" role="alert">
+                        <?= ikon('peringatan') ?>
+                        <div><?= e($pesanError) ?></div>
+                    </div>
+                <?php endif; ?>
 
-        <?php if ($pesanError !== null): ?>
-            <div class="alert-error" role="alert">
-                <?= e($pesanError) ?>
-            </div>
-        <?php endif; ?>
+                <?php alertErrors($errorsForm); ?>
 
-        <?php if (count($errorsForm) > 0): ?>
-            <div class="alert-error" role="alert" style="margin-bottom:16px;">
-                <strong>Periksa kembali input Anda:</strong>
-                <ul style="margin:6px 0 0 18px;">
-                    <?php foreach ($errorsForm as $err): ?>
-                        <li><?= e($err) ?></li>
-                    <?php endforeach; ?>
-                </ul>
-            </div>
-        <?php endif; ?>
+                <section class="stats" aria-label="Ringkasan">
+                    <?php kartuStatistik('Total Sesi', count($daftarSesi), 'kalender', 'biru'); ?>
+                    <?php kartuStatistik('Sesi Masih Dibuka', $sesiTersedia, 'cek', 'hijau'); ?>
+                    <?php kartuStatistik('Sisa Kuota Keseluruhan', $totalSisaKuota, 'pengguna', 'ungu'); ?>
+                </section>
 
-        <!-- TABEL DAFTAR SESI -->
-        <section style="margin-bottom: 32px;">
-            <?php if (count($daftarSesi) === 0): ?>
-                <p class="empty-state">Belum ada sesi asistensi.</p>
-            <?php else: ?>
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Mata Kuliah</th>
-                            <th>Topik</th>
-                            <th>Tanggal</th>
-                            <th>Jam</th>
-                            <th>Kuota</th>
-                            <th>Sisa Kuota</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($daftarSesi as $sesi): ?>
-                            <?php
-                            $tanggalFormat = date('d-m-Y', (int) strtotime((string) $sesi['tanggal']));
-                            $jamFormat = date('H.i', (int) strtotime((string) $sesi['jam_mulai']));
-                            ?>
-                            <tr>
-                                <td><?= e($sesi['mata_kuliah']) ?></td>
-                                <td><?= e($sesi['topik']) ?></td>
-                                <td><?= e($tanggalFormat) ?></td>
-                                <td><?= e($jamFormat) ?></td>
-                                <td><?= e($sesi['kuota']) ?></td>
-                                <td><?= e($sesi['sisa_kuota']) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            <?php endif; ?>
-        </section>
+                <div class="grid-2">
+                    <!-- TABEL DAFTAR SESI -->
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 id="judul-sesi">Jadwal Sesi</h2>
+                                <p class="card-sub">Sesi diurutkan dari tanggal terdekat.</p>
+                            </div>
+                        </div>
 
-        <hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0;">
+                        <?php if (count($daftarSesi) === 0): ?>
+                            <div class="empty-state">
+                                <?= ikon('kalender') ?>
+                                <p>Belum ada sesi asistensi.</p>
+                            </div>
+                        <?php else: ?>
+                            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="judul-sesi">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Mata Kuliah</th>
+                                            <th>Topik</th>
+                                            <th>Tanggal</th>
+                                            <th>Jam</th>
+                                            <th>Kuota</th>
+                                            <th>Sisa Kuota</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($daftarSesi as $sesi): ?>
+                                            <?php
+                                            $tanggalFormat = date('d-m-Y', (int) strtotime((string) $sesi['tanggal']));
+                                            $jamFormat = date('H.i', (int) strtotime((string) $sesi['jam_mulai']));
+                                            ?>
+                                            <tr>
+                                                <td data-label="Mata Kuliah" class="sel-utama"><?= e($sesi['mata_kuliah']) ?></td>
+                                                <td data-label="Topik"><?= e($sesi['topik']) ?></td>
+                                                <td data-label="Tanggal" class="sel-angka"><?= e($tanggalFormat) ?></td>
+                                                <td data-label="Jam" class="sel-angka"><?= e($jamFormat) ?></td>
+                                                <td data-label="Kuota" class="sel-angka"><?= e($sesi['kuota']) ?></td>
+                                                <td data-label="Sisa Kuota"><?= badgeKuota((int) $sesi['sisa_kuota'], (int) $sesi['kuota']) ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </section>
 
-        <!-- FORM DAFTAR ANTREAN MAHASISWA -->
-        <section style="margin-bottom: 32px;">
-            <h2>Daftar Antrean Asistensi</h2>
-            <form method="POST" action="/" enctype="multipart/form-data" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
-                <input type="hidden" name="aksi" value="daftar_antrean">
+                    <!-- FORM DAFTAR ANTREAN MAHASISWA -->
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Daftar Antrean Asistensi</h2>
+                                <p class="card-sub">Isi data diri dan kendala yang ingin dibahas.</p>
+                            </div>
+                        </div>
 
-                <div>
-                    <label for="sesi_id" style="display:block;font-weight:600;margin-bottom:4px;">Pilih Sesi Asistensi</label>
-                    <select id="sesi_id" name="sesi_id" required style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                        <option value="">-- Pilih Mata Kuliah & Topik --</option>
-                        <?php foreach ($daftarSesi as $sesi): ?>
-                            <?php
-                            $sisa = (int) $sesi['sisa_kuota'];
-                            $tgl = date('d-m-Y', (int) strtotime((string) $sesi['tanggal']));
-                            $selected = ((string) $sesi['id'] === $oldAntrean['sesi_id']) ? 'selected' : '';
-                            $disabled = ($sisa <= 0) ? 'disabled' : '';
-                            ?>
-                            <option value="<?= e($sesi['id']) ?>" <?= $selected ?> <?= $disabled ?>>
-                                <?= e($sesi['mata_kuliah']) ?> - <?= e($sesi['topik']) ?> (<?= e($tgl) ?> | Sisa: <?= $sisa ?>)
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                        <form method="POST" action="/" enctype="multipart/form-data" class="form">
+                            <input type="hidden" name="aksi" value="daftar_antrean">
+
+                            <div class="field">
+                                <label for="sesi_id">Pilih Sesi Asistensi</label>
+                                <select id="sesi_id" name="sesi_id" required>
+                                    <option value="">-- Pilih Mata Kuliah & Topik --</option>
+                                    <?php foreach ($daftarSesi as $sesi): ?>
+                                        <?php
+                                        $sisa = (int) $sesi['sisa_kuota'];
+                                        $tgl = date('d-m-Y', (int) strtotime((string) $sesi['tanggal']));
+                                        $selected = ((string) $sesi['id'] === $oldAntrean['sesi_id']) ? 'selected' : '';
+                                        $disabled = ($sisa <= 0) ? 'disabled' : '';
+                                        ?>
+                                        <option value="<?= e($sesi['id']) ?>" <?= $selected ?> <?= $disabled ?>>
+                                            <?= e($sesi['mata_kuliah']) ?> - <?= e($sesi['topik']) ?> (<?= e($tgl) ?> | Sisa: <?= $sisa ?>)
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="nama">Nama Lengkap</label>
+                                    <input type="text" id="nama" name="nama" maxlength="100" required value="<?= e($oldAntrean['nama']) ?>" placeholder="Contoh: Andi Imam Ardiansyah" autocomplete="name">
+                                </div>
+
+                                <div class="field">
+                                    <label for="nim">NIM (12 Digit)</label>
+                                    <input type="text" id="nim" name="nim" maxlength="12" pattern="\d{12}" inputmode="numeric" required value="<?= e($oldAntrean['nim']) ?>" placeholder="Contoh: 240209501047">
+                                </div>
+                            </div>
+
+                            <div class="field">
+                                <label for="pertanyaan">Topik / Pertanyaan Kendala</label>
+                                <textarea id="pertanyaan" name="pertanyaan" rows="3" maxlength="500" required placeholder="Tuliskan pertanyaan atau bagian tugas yang ingin diasistensikan..."><?= e($oldAntrean['pertanyaan']) ?></textarea>
+                            </div>
+
+                            <div class="field">
+                                <span class="label">Lampiran <span class="opsional">(opsional)</span></span>
+                                <label class="dropzone" data-dropzone>
+                                    <input type="file" id="lampiran" name="lampiran" class="dropzone-input" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf" aria-describedby="lampiran-info">
+                                    <span class="dropzone-ikon"><?= ikon('unggah') ?></span>
+                                    <span class="dropzone-teks"><strong>Klik untuk memilih berkas</strong> atau seret ke sini</span>
+                                    <span class="dropzone-info" id="lampiran-info">PNG, JPG, atau PDF, maksimal 2 MB.</span>
+                                </label>
+                                <div class="berkas-terpilih" data-berkas hidden>
+                                    <span class="berkas-ikon"><?= ikon('berkas') ?></span>
+                                    <div class="berkas-detail">
+                                        <span class="berkas-nama" data-berkas-nama></span>
+                                        <span class="berkas-ukuran" data-berkas-ukuran></span>
+                                        <span class="berkas-peringatan" data-berkas-peringatan hidden></span>
+                                    </div>
+                                    <button type="button" class="btn-ikon" data-berkas-hapus aria-label="Hapus lampiran"><?= ikon('silang') ?></button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary btn-blok">Daftar Antrean</button>
+                        </form>
+                    </section>
                 </div>
-
-                <div>
-                    <label for="nama" style="display:block;font-weight:600;margin-bottom:4px;">Nama Lengkap</label>
-                    <input type="text" id="nama" name="nama" maxlength="100" required value="<?= e($oldAntrean['nama']) ?>" placeholder="Contoh: Andi Imam Ardiansyah" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
-
-                <div>
-                    <label for="nim" style="display:block;font-weight:600;margin-bottom:4px;">NIM (12 Digit)</label>
-                    <input type="text" id="nim" name="nim" maxlength="12" pattern="\d{12}" required value="<?= e($oldAntrean['nim']) ?>" placeholder="Contoh: 240209501047" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
-
-                <div>
-                    <label for="pertanyaan" style="display:block;font-weight:600;margin-bottom:4px;">Topik / Pertanyaan Kendala</label>
-                    <textarea id="pertanyaan" name="pertanyaan" rows="3" maxlength="500" required placeholder="Tuliskan pertanyaan atau bagian tugas yang ingin diasistensikan..." style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;"><?= e($oldAntrean['pertanyaan']) ?></textarea>
-                </div>
-
-                <div>
-                    <label for="lampiran" style="display:block;font-weight:600;margin-bottom:4px;">Lampiran (opsional)</label>
-                    <input type="file" id="lampiran" name="lampiran" accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf">
-                    <small style="display:block;color:#6b7280;margin-top:4px;">PNG, JPG, atau PDF, maksimal 2 MB.</small>
-                </div>
-
-                <div>
-                    <button type="submit" style="padding:10px 16px;background:#2563eb;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Daftar Antrean</button>
-                </div>
-            </form>
-        </section>
-    </main>
-</body>
-</html>
+<?php akhirHalaman();

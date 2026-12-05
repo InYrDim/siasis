@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/helpers.php';
+require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../config/database.php';
 
 $judulHalaman = 'Halaman Asisten';
@@ -104,152 +105,186 @@ $stmt = $pdo->prepare('SELECT id, nama, nim, pertanyaan, lampiran_key, lampiran_
                         ORDER BY id ASC');
 $stmt->execute([':sesi' => $sesiDipilih]);
 $antrean = $stmt->fetchAll();
+
+// 5. Ringkasan untuk kartu statistik dan judul antrean
+$sesiAktif = null;
+foreach ($daftarSesi as $s) {
+    if ((int) $s['id'] === $sesiDipilih) {
+        $sesiAktif = $s;
+    }
+}
+$jumlahPerStatus = array_fill_keys($statusValid, 0);
+foreach ($antrean as $p) {
+    $jumlahPerStatus[$p['status']]++;
+}
+
+awalHalaman($judulHalaman, 'Kelola sesi asistensi dan pantau antrean mahasiswa.', '/asisten/');
 ?>
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?= e($judulHalaman) ?> - SiAsis</title>
-    <link rel="stylesheet" href="/assets/style.css">
-    <style>
-        .tabel-asisten { border-collapse: collapse; width: 100%; margin: 12px 0; }
-        .tabel-asisten th, .tabel-asisten td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; }
-        .tabel-asisten th { background: #eee; }
-        .tabel-asisten tr.aktif td { font-weight: bold; }
-    </style>
-</head>
-<body>
-    <main class="container">
-        <header class="page-header">
-            <h1><?= e($judulHalaman) ?></h1>
-            <nav class="nav-links">
-                <a href="/">Kembali ke Daftar Sesi</a>
-            </nav>
-        </header>
+                <section class="stats" aria-label="Ringkasan">
+                    <?php kartuStatistik('Total Sesi', count($daftarSesi), 'kalender', 'biru'); ?>
+                    <?php kartuStatistik('Antrean Sesi Ini', count($antrean), 'daftar', 'ungu'); ?>
+                    <?php kartuStatistik('Menunggu', $jumlahPerStatus['menunggu'], 'jam', 'kuning'); ?>
+                    <?php kartuStatistik('Selesai', $jumlahPerStatus['selesai'], 'cek', 'hijau'); ?>
+                </section>
 
-        <h2>Daftar Sesi</h2>
-        <?php if (!$daftarSesi): ?>
-            <p>Belum ada sesi asistensi.</p>
-        <?php else: ?>
-            <table class="tabel-asisten">
-                <tr>
-                    <th>Mata kuliah</th>
-                    <th>Topik</th>
-                    <th>Tanggal</th>
-                    <th>Jam</th>
-                    <th>Sisa kuota</th>
-                    <th>Antrean</th>
-                </tr>
-                <?php foreach ($daftarSesi as $s): ?>
-                    <tr class="<?= (int) $s['id'] === $sesiDipilih ? 'aktif' : '' ?>">
-                        <td><?= e($s['mata_kuliah']) ?></td>
-                        <td><?= e($s['topik']) ?></td>
-                        <td><?= e(date('d-m-Y', strtotime((string) $s['tanggal']))) ?></td>
-                        <td><?= e(substr((string) $s['jam_mulai'], 0, 5)) ?></td>
-                        <td><?= e($s['sisa_kuota']) ?> / <?= e($s['kuota']) ?></td>
-                        <td><a href="/asisten/index.php?sesi=<?= e($s['id']) ?>">Lihat</a></td>
-                    </tr>
-                <?php endforeach; ?>
-            </table>
+                <div class="grid-2">
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 id="judul-daftar-sesi">Daftar Sesi</h2>
+                                <p class="card-sub">Pilih sesi untuk melihat antreannya.</p>
+                            </div>
+                        </div>
 
-            <h2>Antrean Sesi</h2>
-            <?php if (!$antrean): ?>
-                <p>Belum ada yang mendaftar di sesi ini.</p>
-            <?php else: ?>
-                <table class="tabel-asisten">
-                    <tr>
-                        <th>No</th>
-                        <th>Nama</th>
-                        <th>NIM</th>
-                        <th>Pertanyaan</th>
-                        <th>Lampiran</th>
-                        <th>Status</th>
-                        <th>Ubah status</th>
-                    </tr>
-                    <?php foreach ($antrean as $no => $p): ?>
-                        <tr>
-                            <td><?= $no + 1 ?></td>
-                            <td><?= e($p['nama']) ?></td>
-                            <td><?= e($p['nim']) ?></td>
-                            <td><?= e($p['pertanyaan']) ?></td>
-                            <td>
-                                <?php if ($p['lampiran_key'] !== null): ?>
-                                    <a href="/lampiran.php?id=<?= e($p['id']) ?>" target="_blank"><?= e($p['lampiran_nama']) ?></a>
-                                <?php else: ?>
-                                    -
-                                <?php endif; ?>
-                            </td>
-                            <td><?= e($p['status']) ?></td>
-                            <td>
-                                <form method="post" action="/asisten/index.php">
-                                    <input type="hidden" name="id" value="<?= e($p['id']) ?>">
-                                    <input type="hidden" name="sesi" value="<?= e($sesiDipilih) ?>">
-                                    <select name="status">
-                                        <?php foreach ($statusValid as $st): ?>
-                                            <option value="<?= e($st) ?>" <?= $st === $p['status'] ? 'selected' : '' ?>><?= e($st) ?></option>
+                        <?php if (!$daftarSesi): ?>
+                            <div class="empty-state">
+                                <?= ikon('kalender') ?>
+                                <p>Belum ada sesi asistensi.</p>
+                            </div>
+                        <?php else: ?>
+                            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="judul-daftar-sesi">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Mata kuliah</th>
+                                            <th>Topik</th>
+                                            <th>Tanggal</th>
+                                            <th>Jam</th>
+                                            <th>Sisa kuota</th>
+                                            <th>Antrean</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($daftarSesi as $s): ?>
+                                            <?php $aktif = (int) $s['id'] === $sesiDipilih; ?>
+                                            <tr class="<?= $aktif ? 'aktif' : '' ?>">
+                                                <td data-label="Mata kuliah" class="sel-utama"><?= e($s['mata_kuliah']) ?></td>
+                                                <td data-label="Topik"><?= e($s['topik']) ?></td>
+                                                <td data-label="Tanggal" class="sel-angka"><?= e(date('d-m-Y', strtotime((string) $s['tanggal']))) ?></td>
+                                                <td data-label="Jam" class="sel-angka"><?= e(substr((string) $s['jam_mulai'], 0, 5)) ?></td>
+                                                <td data-label="Sisa kuota"><?= badgeKuota((int) $s['sisa_kuota'], (int) $s['kuota']) ?> <span class="teks-redup">/ <?= e($s['kuota']) ?></span></td>
+                                                <td data-label="Antrean">
+                                                    <a class="btn btn-kecil <?= $aktif ? 'btn-primary' : 'btn-outline' ?>" href="/asisten/index.php?sesi=<?= e($s['id']) ?>"<?= $aktif ? ' aria-current="true"' : '' ?>>Lihat</a>
+                                                </td>
+                                            </tr>
                                         <?php endforeach; ?>
-                                    </select>
-                                    <button type="submit">Simpan</button>
-                                </form>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                </table>
-            <?php endif; ?>
-        <?php endif; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </section>
 
-        <hr style="border:0;border-top:1px solid #e5e7eb;margin:24px 0;">
+                    <!-- FORM TAMBAH SESI ASISTENSI -->
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Tambah Sesi Asistensi Baru</h2>
+                                <p class="card-sub">Sesi baru langsung tampil di halaman mahasiswa.</p>
+                            </div>
+                        </div>
 
-        <!-- FORM TAMBAH SESI ASISTENSI -->
-        <section>
-            <h2>Tambah Sesi Asistensi Baru</h2>
+                        <?php alertErrors($errorsSesi); ?>
 
-            <?php if ($errorsSesi): ?>
-                <div class="alert-error" role="alert" style="margin-bottom:16px;">
-                    <strong>Periksa kembali input Anda:</strong>
-                    <ul style="margin:6px 0 0 18px;">
-                        <?php foreach ($errorsSesi as $err): ?>
-                            <li><?= e($err) ?></li>
-                        <?php endforeach; ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
+                        <form method="POST" action="/asisten/" class="form">
+                            <input type="hidden" name="aksi" value="tambah_sesi">
 
-            <form method="POST" action="/asisten/" style="display:grid;gap:12px;max-width:520px;margin-top:12px;">
-                <input type="hidden" name="aksi" value="tambah_sesi">
+                            <div class="field">
+                                <label for="mata_kuliah">Mata Kuliah</label>
+                                <input type="text" id="mata_kuliah" name="mata_kuliah" maxlength="100" required value="<?= e($oldSesi['mata_kuliah']) ?>" placeholder="Contoh: Cloud Computing">
+                            </div>
 
-                <div>
-                    <label for="mata_kuliah" style="display:block;font-weight:600;margin-bottom:4px;">Mata Kuliah</label>
-                    <input type="text" id="mata_kuliah" name="mata_kuliah" maxlength="100" required value="<?= e($oldSesi['mata_kuliah']) ?>" placeholder="Contoh: Cloud Computing" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
+                            <div class="field">
+                                <label for="topik">Topik Asistensi</label>
+                                <input type="text" id="topik" name="topik" maxlength="150" required value="<?= e($oldSesi['topik']) ?>" placeholder="Contoh: Deployment Docker Compose">
+                            </div>
 
-                <div>
-                    <label for="topik" style="display:block;font-weight:600;margin-bottom:4px;">Topik Asistensi</label>
-                    <input type="text" id="topik" name="topik" maxlength="150" required value="<?= e($oldSesi['topik']) ?>" placeholder="Contoh: Deployment Docker Compose" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                </div>
+                            <div class="field-row">
+                                <div class="field">
+                                    <label for="tanggal">Tanggal</label>
+                                    <input type="date" id="tanggal" name="tanggal" required value="<?= e($oldSesi['tanggal']) ?>">
+                                </div>
+                                <div class="field">
+                                    <label for="jam_mulai">Jam Mulai</label>
+                                    <input type="time" id="jam_mulai" name="jam_mulai" required value="<?= e($oldSesi['jam_mulai']) ?>">
+                                </div>
+                            </div>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-                    <div>
-                        <label for="tanggal" style="display:block;font-weight:600;margin-bottom:4px;">Tanggal</label>
-                        <input type="date" id="tanggal" name="tanggal" required value="<?= e($oldSesi['tanggal']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                    </div>
-                    <div>
-                        <label for="jam_mulai" style="display:block;font-weight:600;margin-bottom:4px;">Jam Mulai</label>
-                        <input type="time" id="jam_mulai" name="jam_mulai" required value="<?= e($oldSesi['jam_mulai']) ?>" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
-                    </div>
-                </div>
+                            <div class="field">
+                                <label for="kuota">Kuota Mahasiswa</label>
+                                <input type="number" id="kuota" name="kuota" min="1" required value="<?= e($oldSesi['kuota']) ?>" placeholder="Contoh: 5">
+                            </div>
 
-                <div>
-                    <label for="kuota" style="display:block;font-weight:600;margin-bottom:4px;">Kuota Mahasiswa</label>
-                    <input type="number" id="kuota" name="kuota" min="1" required value="<?= e($oldSesi['kuota']) ?>" placeholder="Contoh: 5" style="width:100%;padding:8px;border:1px solid #d1d5db;border-radius:4px;">
+                            <button type="submit" class="btn btn-primary btn-blok"><?= ikon('tambah') ?>Simpan Sesi</button>
+                        </form>
+                    </section>
                 </div>
 
-                <div>
-                    <button type="submit" style="padding:10px 16px;background:#059669;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Simpan Sesi</button>
-                </div>
-            </form>
-        </section>
-    </main>
-</body>
-</html>
+                <?php if ($daftarSesi): ?>
+                    <section class="card">
+                        <div class="card-header">
+                            <div>
+                                <h2 id="judul-antrean">Antrean Sesi</h2>
+                                <?php if ($sesiAktif !== null): ?>
+                                    <p class="card-sub">
+                                        <?= e($sesiAktif['mata_kuliah']) ?> &middot; <?= e($sesiAktif['topik']) ?>
+                                        &middot; <?= e(date('d-m-Y', strtotime((string) $sesiAktif['tanggal']))) ?>, <?= e(substr((string) $sesiAktif['jam_mulai'], 0, 5)) ?>
+                                    </p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <?php if (!$antrean): ?>
+                            <div class="empty-state">
+                                <?= ikon('pengguna') ?>
+                                <p>Belum ada yang mendaftar di sesi ini.</p>
+                            </div>
+                        <?php else: ?>
+                            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="judul-antrean">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>No</th>
+                                            <th>Nama</th>
+                                            <th>NIM</th>
+                                            <th>Pertanyaan</th>
+                                            <th>Lampiran</th>
+                                            <th>Status</th>
+                                            <th>Ubah status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <?php foreach ($antrean as $no => $p): ?>
+                                            <tr>
+                                                <td data-label="No"><span class="nomor"><?= $no + 1 ?></span></td>
+                                                <td data-label="Nama" class="sel-utama"><?= e($p['nama']) ?></td>
+                                                <td data-label="NIM" class="sel-angka"><?= e($p['nim']) ?></td>
+                                                <td data-label="Pertanyaan" class="sel-panjang"><?= e($p['pertanyaan']) ?></td>
+                                                <td data-label="Lampiran">
+                                                    <?php if ($p['lampiran_key'] !== null): ?>
+                                                        <a class="tautan-lampiran" href="/lampiran.php?id=<?= e($p['id']) ?>" target="_blank"><?= ikon('klip') ?><span><?= e($p['lampiran_nama']) ?></span></a>
+                                                    <?php else: ?>
+                                                        <span class="teks-redup">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td data-label="Status"><?= badgeStatus((string) $p['status']) ?></td>
+                                                <td data-label="Ubah status">
+                                                    <form method="post" action="/asisten/index.php" class="form-inline">
+                                                        <input type="hidden" name="id" value="<?= e($p['id']) ?>">
+                                                        <input type="hidden" name="sesi" value="<?= e($sesiDipilih) ?>">
+                                                        <select name="status" aria-label="Status <?= e($p['nama']) ?>">
+                                                            <?php foreach ($statusValid as $st): ?>
+                                                                <option value="<?= e($st) ?>" <?= $st === $p['status'] ? 'selected' : '' ?>><?= e($st) ?></option>
+                                                            <?php endforeach; ?>
+                                                        </select>
+                                                        <button type="submit" class="btn btn-kecil btn-primary">Simpan</button>
+                                                    </form>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                        <?php endif; ?>
+                    </section>
+                <?php endif; ?>
+<?php akhirHalaman();
