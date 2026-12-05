@@ -1,0 +1,12 @@
+{
+  "name": "siasis-bukti",
+  "private": true,
+  "description": "Tangkapan layar bukti lembar uji SiAsis (docs/bukti) dari server yang berjalan",
+  "type": "commonjs",
+  "scripts": {
+    "bukti": "node bukti.js"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  }
+}

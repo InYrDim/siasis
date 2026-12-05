@@ -128,6 +128,21 @@ PORTAINER_USER=admin PORTAINER_PASSWORD='password-admin' vendor/bin/phpunit --te
 
 Tanpa `PORTAINER_USER` dan `PORTAINER_PASSWORD`, D-13 ditandai *incomplete* dan login Portainer diperiksa manual. D-09 menarik image MinIO sehingga butuh koneksi internet. D-15 meng-clone commit terakhir ke folder sementara lalu membangun image php dengan nama project `siasis-clone`, sehingga stack yang sedang berjalan tidak tersentuh.
 
+## Tangkapan Layar Bukti Pengujian
+
+Gambar di `docs/bukti/` (TF-01.png sampai D-15.png) dibuat oleh `tests/bukti/bukti.js`. Skrip ini menjalankan skenario ketiga lembar uji secara berurutan: tampilan browser (Playwright) diambil dari aplikasi yang berjalan di server, sedangkan output terminal berasal dari perintah asli yang dijalankan di server lewat SSH. Setiap gambar mencantumkan host, waktu, dan hash commit yang diuji.
+
+Skrip ini **mengosongkan database dan bucket di server** di awal (akun Portainer tetap), menjalankan `docker compose down` dan `up` saat lembar persistensi, dan menghentikan stack utama sebentar saat D-15 untuk menjalankan clone bersih. Butuh Node.js, PHP dengan ekstensi `gd` (untuk membuat berkas lampiran uji), dan akses SSH ke server tanpa password.
+
+```bash
+cd tests/bukti
+npm install
+npx playwright install chromium
+PORTAINER_PASSWORD='password-admin' node bukti.js
+```
+
+Server diatur lewat environment: `BUKTI_SSH` (alias SSH, bawaan `vps-2010`), `BUKTI_DIR` (folder project di server, bawaan `/opt/siasis`), `BUKTI_URL`, dan `BUKTI_PORTAINER_URL`.
+
 ## Perintah Berguna
 
 - Melihat log Nginx dan PHP-FPM:
